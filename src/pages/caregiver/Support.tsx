@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Save, Lightbulb, Check, Mic, Home as HomeIcon, CalendarCheck, Users, UserRound, BookHeart, Clock, HeartHandshake } from 'lucide-react'
+import { Save, Lightbulb, Check, Mic, Home as HomeIcon, CalendarCheck, Users, UserRound, BookHeart, Puzzle, Clock, HeartHandshake } from 'lucide-react'
 import { useT } from '../../i18n'
 import { api } from '../../lib/api'
 import { fmtTime, fmtWeekday } from '../../lib/format'
@@ -37,7 +37,7 @@ export function SupportPage() {
   const sugg = useQuery({ queryKey: ['insights', 'suggestions', 'cg'], queryFn: () => api('/assistant/insights/suggestions') })
   if (!p || !draft) return <div className="skeleton h-96" />
   const set = (patch: Partial<Prefs>) => setDraft((d) => ({ ...d!, ...patch }))
-  const SECTIONS = ['home', 'day', 'family', 'memories', 'profile']
+  const SECTIONS = ['home', 'day', 'family', 'memories', 'games', 'profile']
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -152,7 +152,7 @@ function PreviewPhone({ prefs, name, lang }: { prefs: Prefs; name: string; lang:
   const { t } = useT()
   const now = Date.now()
   const big = prefs.mode !== 'independent'
-  const NAVI: Record<string, any> = { home: HomeIcon, day: CalendarCheck, family: Users, memories: BookHeart, profile: UserRound }
+  const NAVI: Record<string, any> = { home: HomeIcon, day: CalendarCheck, family: Users, memories: BookHeart, games: Puzzle, profile: UserRound }
   return (
     <div className="mx-auto w-[340px] rounded-[44px] p-3 bg-[#1d2a23] shadow-lift">
       <div data-theme={prefs.theme} data-contrast={String(prefs.highContrast)} data-mascot={prefs.mascotColor} className="rounded-[34px] overflow-hidden bg-bg text-ink h-[640px] relative">

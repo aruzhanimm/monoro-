@@ -59,7 +59,7 @@ const ru: Dict = {
     scheduled: 'Запланировано', pending: 'Ожидает подтверждения', done: 'Сделано', snoozed: 'Отложено', needs_help: 'Нужна помощь', missed: 'Не подтверждено в срок',
     caregiver_confirmed: 'Подтверждено близким', cancelled: 'Отменено', planned: 'Запланировано', confirmed: 'Подтверждено',
   },
-  nav: { home: 'Главная', day: 'Мои дела', family: 'Семья', profile: 'Профиль', memories: 'Воспоминания', help: 'Помощь' },
+  nav: { games: 'Игры', home: 'Главная', day: 'Мои дела', family: 'Семья', profile: 'Профиль', memories: 'Воспоминания', help: 'Помощь' },
   partOfDay: { morning: 'Доброе утро', afternoon: 'Добрый день', evening: 'Добрый вечер', night: 'Доброй ночи' },
   dayPart: { morning: 'Утро', afternoon: 'День', evening: 'Вечер', night: 'Ночь' },
   home: {
@@ -96,6 +96,17 @@ const ru: Dict = {
     confirmTask: 'Да, сделано', reminderCreated: 'Напоминание создано', showMember: 'Открыть карточку', voiceFallback: 'Показываю текст (голос недоступен)', safety: 'Ответ безопасности',
   },
   routine: { title: 'Пошагово', stepOf: 'Шаг {n} из {total}', next: 'Готово', finish: 'Всё готово!', finishBody: 'Отлично. Всё сделано.', listen: 'Прослушать', restart: 'Начать заново', empty: 'Пока нет подсказок.' },
+  games: {
+    title: 'Игры для памяти', subtitle: 'Несколько спокойных минут, чтобы потренировать память', homeCard: 'Игры для памяти', homeCardDesc: 'Карточки, пары и немного радости', calm: 'Не спешите — времени достаточно.',
+    pairs: 'Найди пару', pairsDesc: 'Запомните карточки, а потом найдите одинаковые пары', where: 'Где это было?', whereDesc: 'Запомните, где спряталась каждая картинка',
+    order: 'Повтори порядок', orderDesc: 'Смотрите, какие карточки загораются, и повторите',
+    level: 'Сложность', easy: 'Легко', medium: 'Средне', hard: 'Сложно', cards: '{n} карточек', theme: 'Картинки',
+    themes: { fruits: 'Фрукты', animals: 'Животные', home: 'Дома', family: 'Моя семья' }, familyNeedPhotos: 'Чтобы играть с семьёй, добавьте фото хотя бы двух близких',
+    ready: 'Я запомнил(а)', start: 'Начать', remember: 'Запомните карточки', findPairs: 'Найдите пары', pairsFound: 'Найдено {n} из {total} пар', moves: 'Ходов: {n}', hint: 'Подсмотреть', again: 'Ещё раз',
+    otherGames: 'Другие игры', match: 'Пара!', doneTitle: 'Молодец, {name}!', doneBody: 'Вы нашли все пары за {moves} ходов.', best: 'Ваш рекорд: {n} ходов',
+    whereQ: 'Где была эта картинка?', correct: 'Верно!', wasHere: 'Она была здесь', round: 'Раунд {n} из {total}', next: 'Дальше', whereDone: 'Вы запомнили {n} из {total}.',
+    watch: 'Смотрите внимательно…', yourTurn: 'Ваша очередь — повторите порядок', orderLevel: 'Длина: {n}', orderOops: 'Почти! Посмотрим ещё раз.', orderDone: 'Вы запомнили цепочку из {n} карточек.', orderBest: 'Ваш рекорд: {n}',
+  },
   profile: {
     appDisclaimer: 'Memoro поддерживает повседневную жизнь. Это не медицинское изделие и не замена профессиональному уходу.',
     title: 'Профиль', settings: 'Мои настройки', textSize: 'Размер текста', theme: 'Цветовая тема', contrast: 'Высокий контраст', motion: 'Анимации', motionDesc: 'Выключите, если движение отвлекает',
