@@ -1,0 +1,22 @@
+# One-click deploy on Render (HTTPS out of the box). SQLite lives on the persistent disk.
+services:
+  - type: web
+    name: esim-ai
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: esim-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: APP_SECRET
+        generateValue: true
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: VAPID_SUBJECT
+        value: mailto:admin@example.com
+      - key: DEMO_ENABLED
+        value: "1"

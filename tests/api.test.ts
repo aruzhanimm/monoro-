@@ -1,0 +1,224 @@
+// Integration tests: run against a fresh in-temp-dir SQLite DB with the real Express app.
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Server } from 'node:http'
+
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'esim-test-'))
+process.env.NO_LISTEN = '1'
+process.env.OPENAI_API_KEY = ''
+process.env.DEMO_ENABLED = '1'
+
+const { app } = await import('../server/index.ts')
+const { tick } = await import('../server/engine/reminders.ts')
+const { db } = await import('../server/db.ts')
+
+let server: Server
+let base = ''
+before(async () => {
+  server = app.listen(0)
+  await new Promise((r) => server.once('listening', r))
+  base = `http://127.0.0.1:${(server.address() as any).port}/api`
+})
+after(() => server.close())
+
+async function call(path: string, opts: { token?: string; body?: any; method?: string } = {}) {
+  const r = await fetch(base + path, {
+    method: opts.method || (opts.body ? 'POST' : 'GET'),
+    headers: { 'content-type': 'application/json', ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  })
+  const text = await r.text()
+  let json: any = null
+  try {
+    json = JSON.parse(text)
+  } catch {}
+  return { status: r.status, json }
+}
+
+async function register(role: 'person' | 'caregiver', email: string) {
+  const r = await call('/auth/register', { body: { email, password: 'secret123', role, name: role === 'person' ? 'Gulnar' : 'Asel', language: 'ru', timezone: 'Asia/Almaty' } })
+  assert.equal(r.status, 200, JSON.stringify(r.json))
+  return r.json.token as string
+}
+
+let P = '' // person token
+let C = '' // caregiver token
+let X = '' // stranger caregiver
+
+test('registration of both roles + validation', async () => {
+  P = await register('person', 'p@test.kz')
+  C = await register('caregiver', 'c@test.kz')
+  X = await register('caregiver', 'x@test.kz')
+  assert.equal((await call('/auth/register', { body: { email: 'p@test.kz', password: 'secret123', role: 'person', name: 'A' } })).json.error, 'email_taken')
+  assert.equal((await call('/auth/register', { body: { email: 'bad', password: 'secret123', role: 'person', name: 'A' } })).json.error, 'invalid_email')
+  assert.equal((await call('/auth/register', { body: { email: 'y@t.kz', password: '1', role: 'person', name: 'A' } })).json.error, 'weak_password')
+  assert.equal((await call('/auth/login', { body: { email: 'p@test.kz', password: 'nope' } })).status, 401)
+  assert.equal((await call('/auth/me')).status, 401)
+})
+
+test('linking requires a valid code AND the person’s approval', async () => {
+  // caregiver cannot see anything before linking
+  assert.equal((await call('/today', { token: C })).json.error, 'no_connection')
+  // caregivers cannot create invites; persons cannot join
+  assert.equal((await call('/connections/invite', { token: C, body: {} })).status, 403)
+  const inv = await call('/connections/invite', { token: P, body: {} })
+  assert.match(inv.json.code, /^[A-Z0-9]{6}$/)
+  assert.equal((await call('/connections/join', { token: P, body: { code: inv.json.code } })).status, 403)
+  // wrong code
+  assert.equal((await call('/connections/join', { token: C, body: { code: 'AAAAAA' } })).json.error, 'invalid_or_expired_code')
+  const j = await call('/connections/join', { token: C, body: { code: inv.json.code } })
+  assert.equal(j.json.status, 'pending')
+  // pending connection grants NO access
+  const me = await call('/auth/me', { token: P })
+  assert.equal((await call(`/today?personId=${me.json.user.id}`, { token: C })).status, 403)
+  // code is single-use
+  assert.equal((await call('/connections/join', { token: X, body: { code: inv.json.code } })).json.error, 'invalid_or_expired_code')
+  // only the person can approve
+  assert.equal((await call(`/connections/${j.json.connectionId}/approve`, { token: C, body: {} })).status, 403)
+  assert.equal((await call(`/connections/${j.json.connectionId}/approve`, { token: P, body: {} })).json.ok, true)
+  assert.equal((await call('/today', { token: C })).status, 200)
+})
+
+test('a stranger caregiver cannot read or write another person’s data', async () => {
+  const me = await call('/auth/me', { token: P })
+  const pid = me.json.user.id
+  assert.equal((await call(`/family?personId=${pid}`, { token: X })).status, 403)
+  assert.equal((await call(`/tasks?personId=${pid}`, { token: X, body: { title: 'x', time: '10:00' } })).status, 403)
+  assert.equal((await call(`/prefs?personId=${pid}`, { token: X, method: 'PATCH', body: { patch: { mode: 'supported' } } })).status, 403)
+})
+
+test('permission flags are enforced (person can restrict a caregiver)', async () => {
+  const list = await call('/connections', { token: P })
+  const cid = list.json.connections[0].id
+  await call(`/connections/${cid}/permissions`, { token: P, method: 'PATCH', body: { schedule: false } })
+  assert.equal((await call('/tasks', { token: C, body: { title: 'x', time: '10:00' } })).json.error, 'permission_denied')
+  await call(`/connections/${cid}/permissions`, { token: P, method: 'PATCH', body: { schedule: true } })
+})
+
+let occId = ''
+test('caregiver creates a task → it syncs to the person’s today list', async () => {
+  const now = new Date(Date.now() + 60_000)
+  const hh = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Almaty' }).format(now)
+  const t = await call('/tasks', { token: C, body: { title: 'Утренние таблетки', category: 'medication', time: hh, recurrence: 'daily' } })
+  assert.equal(t.status, 200)
+  const today = await call('/today', { token: P })
+  const o = today.json.occurrences.find((x: any) => x.task.title === 'Утренние таблетки')
+  assert.ok(o, 'occurrence materialised for the person')
+  assert.equal(o.status, 'scheduled')
+  occId = o.id
+})
+
+test('reminder engine: first reminder, repeat, then escalation — each exactly once', async () => {
+  const o = db.prepare('SELECT * FROM task_occurrences WHERE id = ?').get(occId) as any
+  const t0 = o.scheduled_at
+  await tick(t0 + 1000)
+  await tick(t0 + 1500) // same moment again → must not duplicate
+  let row = db.prepare('SELECT status, attempts FROM task_occurrences WHERE id = ?').get(occId) as any
+  assert.equal(row.status, 'pending')
+  assert.equal(row.attempts, 1)
+  await tick(t0 + 11 * 60_000) // default interval 10 min → repeat #2
+  await tick(t0 + 21 * 60_000) // repeat #3
+  row = db.prepare('SELECT status, attempts FROM task_occurrences WHERE id = ?').get(occId) as any
+  assert.equal(row.attempts, 3)
+  await tick(t0 + 31 * 60_000) // all used → not confirmed in time + escalate
+  await tick(t0 + 32 * 60_000)
+  row = db.prepare('SELECT status FROM task_occurrences WHERE id = ?').get(occId) as any
+  assert.equal(row.status, 'missed')
+  const personReminders = db.prepare("SELECT COUNT(*) n FROM reminders WHERE ref_id = ? AND ref_type = 'occ'").get(occId) as any
+  const escalations = db.prepare("SELECT COUNT(*) n FROM reminders WHERE ref_id = ? AND ref_type = 'esc'").get(occId) as any
+  assert.equal(personReminders.n, 3, 'exactly 3 reminders to the person')
+  assert.equal(escalations.n, 1, 'exactly one escalation per caregiver')
+  const cgNotif = await call('/notifications', { token: C })
+  assert.ok(cgNotif.json.notifications.some((n: any) => n.type === 'escalation'))
+  // medication reminders carry the no-double-dose note
+  const pn = await call('/notifications', { token: P })
+  assert.ok(pn.json.notifications.some((n: any) => n.type === 'reminder' && /не принимайте повторно/.test(n.body)))
+})
+
+test('caregiver can re-remind and confirm after checking; person confirmation stops repeats', async () => {
+  assert.equal((await call(`/occurrences/${occId}/remind`, { token: C, body: {} })).status, 200)
+  assert.equal((await call(`/occurrences/${occId}/caregiver_confirm`, { token: P, body: {} })).status, 403)
+  const r = await call(`/occurrences/${occId}/caregiver_confirm`, { token: C, body: {} })
+  assert.equal(r.json.occurrence.status, 'caregiver_confirmed')
+  // a new pending occurrence confirmed by the person: no more reminders afterwards
+  const hh = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Almaty' }).format(new Date(Date.now() + 60_000))
+  await call('/tasks', { token: C, body: { title: 'Вода', category: 'water', time: hh, recurrence: 'none' } })
+  const today = await call('/today', { token: P })
+  const o = today.json.occurrences.find((x: any) => x.task.title === 'Вода')
+  await tick(o.scheduledAt + 1000)
+  assert.equal((await call(`/occurrences/${o.id}/done`, { token: P, body: {} })).json.occurrence.status, 'done')
+  const before = (db.prepare('SELECT COUNT(*) n FROM reminders WHERE ref_id = ?').get(o.id) as any).n
+  await tick(o.scheduledAt + 30 * 60_000)
+  const after = (db.prepare('SELECT COUNT(*) n FROM reminders WHERE ref_id = ?').get(o.id) as any).n
+  assert.equal(after, before, 'no reminders after confirmation')
+})
+
+test('snooze is limited and deleting a task cancels pending reminders', async () => {
+  const hh = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Almaty' }).format(new Date(Date.now() + 60_000))
+  const t = await call('/tasks', { token: C, body: { title: 'Прогулка', category: 'walk', time: hh, recurrence: 'none' } })
+  const today = await call('/today', { token: P })
+  const o = today.json.occurrences.find((x: any) => x.task.title === 'Прогулка')
+  for (let i = 0; i < 3; i++) assert.equal((await call(`/occurrences/${o.id}/snooze`, { token: P, body: {} })).status, 200)
+  assert.equal((await call(`/occurrences/${o.id}/snooze`, { token: P, body: {} })).json.error, 'snooze_limit')
+  await call(`/tasks/${t.json.task.id}`, { token: C, method: 'DELETE' })
+  const row = db.prepare('SELECT status FROM task_occurrences WHERE id = ?').get(o.id) as any
+  assert.equal(row.status, 'cancelled')
+})
+
+test('events: caregiver plans a visit, person is notified with a personalised sentence', async () => {
+  await call('/family', { token: C, body: { name: 'Асель', relation: 'daughter', description: 'Учитель' } })
+  const fam = await call('/family', { token: P })
+  const host = fam.json.members[0].id
+  const e = await call('/events', { token: C, body: { title: 'Визит', kind: 'visit', startsAt: Date.now() + 3 * 3600e3, hostMemberId: host } })
+  assert.equal(e.status, 200)
+  const pn = await call('/notifications', { token: P })
+  assert.ok(pn.json.notifications.some((n: any) => n.type === 'event' && /ваша дочь Асель/.test(n.body)))
+})
+
+test('help request reports honest delivery status', async () => {
+  const r = await call('/help', { token: P, body: { kind: 'help' } })
+  assert.equal(r.status, 200)
+  assert.equal(r.json.caregivers, 1)
+  assert.ok(['sent', 'delivered'].includes(r.json.status))
+  assert.equal(r.json.devices, 0, 'no push devices registered in tests → not claimed as delivered to a phone')
+})
+
+test('push action tokens are scoped: forged/other tokens rejected', async () => {
+  assert.equal((await call('/push-action', { body: { token: 'abc.def', action: 'done' } })).status, 401)
+})
+
+test('signed file URLs: no signature → 403', async () => {
+  assert.equal((await fetch(base + '/files/whatever')).status, 403)
+})
+
+test('assistant (basic mode) answers from the personal DB and handles medication risk safely', async () => {
+  const a = await call('/assistant/ask', { token: P, body: { text: 'Кто такая Асель?' } })
+  assert.match(a.json.reply, /Асель/)
+  assert.equal(a.json.engine, 'basic')
+  const m = await call('/assistant/ask', { token: P, body: { text: 'Я не помню, выпила ли таблетку. Мне выпить ещё одну?' } })
+  assert.equal(m.json.risk, 'med_uncertain')
+  assert.match(m.json.reply, /Не принимайте/)
+  assert.ok(m.json.ui.some((u: any) => u.type === 'contact'))
+  const unknown = await call('/assistant/ask', { token: P, body: { text: 'Как зовут мою сестру?' } })
+  assert.match(unknown.json.reply, /нет этой информации/)
+  assert.equal((await call('/assistant/ask', { token: C, body: { text: 'hi' } })).status, 403)
+})
+
+test('revoking access removes it immediately; account deletion erases data', async () => {
+  const list = await call('/connections', { token: P })
+  await call(`/connections/${list.json.connections[0].id}/revoke`, { token: P, body: {} })
+  assert.equal((await call('/today', { token: C })).json.error, 'no_connection')
+  const del = await call('/auth/me', { token: P, method: 'DELETE', body: { password: 'secret123' } })
+  assert.equal(del.json.ok, true)
+  assert.equal((db.prepare("SELECT COUNT(*) n FROM tasks").get() as any).n, 0)
+})
+
+test('demo household seeds and is clearly flagged', async () => {
+  const r = await call('/demo/start', { body: { role: 'person', lang: 'en', timezone: 'Europe/Istanbul' } })
+  assert.equal(r.json.user.isDemo, true)
+  const fam = await call('/family', { token: r.json.token })
+  assert.ok(fam.json.members.length >= 5)
+})
