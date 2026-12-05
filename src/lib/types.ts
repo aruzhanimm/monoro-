@@ -12,6 +12,7 @@ export type Prefs = {
   speechRate: number
   volume: number
   mascotName: string | null
+  companionName: string | null
   mascotColor: 'mint' | 'lavender' | 'peach' | 'sky' | 'sun'
   mascotAccessory: 'none' | 'scarf' | 'flower' | 'glasses' | 'cap'
   companion: 'mascot' | 'aya' | 'arman'

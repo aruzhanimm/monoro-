@@ -118,6 +118,12 @@ const en = {
     notMedical: 'Profiles reflect personal preferences, not a medical stage.',
   },
   themes: { sage: 'Sage', lavender: 'Lavender', peach: 'Peach', sky: 'Sky', contrast: 'High contrast' },
+  me: {
+    helperTitle: 'Choose your helper', helperNote: 'Your helper stays with you. You can give them any name.', nameLabel: 'What will you call your helper?', girl: 'Girl', boy: 'Boy',
+    aboutTitle: 'A little about you', aboutNote: 'So your helper can chat about things you enjoy. All optional.',
+    color: 'Favourite colour', animal: 'Favourite animal', activity: 'Favourite activity', other: 'Or write your own',
+    colors: ['Green', 'Blue', 'Red', 'Yellow', 'Lilac'], animals: ['Cat', 'Dog', 'Horse', 'Bird', 'Rabbit'], activities: ['Gardening', 'Cooking', 'Walking', 'Reading', 'Music'],
+  },
   companions: { mascot: 'Memoro', aya: 'Aya', arman: 'Arman', mascotDesc: 'A soft friendly creature', ayaDesc: 'A warm young woman', armanDesc: 'A kind young man' },
   accessories: { none: 'None', scarf: 'Scarf', flower: 'Flower', glasses: 'Glasses', cap: 'Cap' },
   push: {

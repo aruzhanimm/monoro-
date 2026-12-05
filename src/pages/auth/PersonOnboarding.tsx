@@ -1,7 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, ArrowRight, Type } from 'lucide-react'
+import { Check, ArrowRight } from 'lucide-react'
 import { AuthShell } from './Auth'
 import { Button, Field, cx, useToast } from '../../components/ui'
 import { Mascot } from '../../components/Mascot'
@@ -32,33 +32,36 @@ export function suggestFromAnswers(a: Ans): { mode: Mode; patch: Partial<Prefs>;
   return { mode, patch, score }
 }
 
+type About = { color: string; animal: string; activity: string }
+
 export default function PersonOnboarding() {
-  const { t, lang, setLang } = useT()
+  const { t, d, lang, setLang } = useT()
   const { user, updateMe } = useAuth()
   const nav = useNavigate()
   const toast = useToast()
   const [step, setStep] = useState(0)
   const [address, setAddress] = useState(user?.profile?.preferredAddress || user?.name || '')
-  const [prefs, setPrefs] = useState<Partial<Prefs>>({ ...user?.prefs })
-  const [answers, setAnswers] = useState<Ans>({})
+  // One calm lavender theme, a comfortable text size and the "assisted" preset by default; the family can fine-tune later.
+  const [prefs, setPrefs] = useState<Partial<Prefs>>({ ...user?.prefs, ...presetFor('assisted'), mode: 'assisted', theme: 'lavender', textScale: 1.2, companion: user?.prefs?.companion === 'arman' ? 'arman' : 'aya', companionName: user?.prefs?.companionName || null })
+  const [about, setAbout] = useState<About>({ color: '', animal: '', activity: '' })
   const [contact, setContact] = useState({ name: '', phone: '' })
   const [busy, setBusy] = useState(false)
   useApplyPrefs(prefs)
 
-  const suggestion = useMemo(() => suggestFromAnswers(answers), [answers])
-  const steps = ['address', 'lang', 'read', ...QUESTIONS, 'suggest', 'companion', 'contact', 'done'] as const
+  const steps = ['address', 'lang', 'companion', 'about', 'contact', 'done'] as const
   const total = steps.length
   const cur = steps[step]
   const next = () => setStep((s) => Math.min(total - 1, s + 1))
   const back = () => (step === 0 ? nav('/welcome') : setStep((s) => s - 1))
+  const who = (prefs.companion === 'arman' ? 'arman' : 'aya') as 'aya' | 'arman'
 
   async function finish(go: 'home' | 'invite') {
     setBusy(true)
     try {
       await updateMe({
         language: lang,
-        profile: { preferredAddress: address, trustedContactName: contact.name || null, trustedContactPhone: contact.phone || null, questionnaire: answers, onboardingDone: true },
-        prefs,
+        profile: { preferredAddress: address, trustedContactName: contact.name || null, trustedContactPhone: contact.phone || null, questionnaire: { about }, onboardingDone: true },
+        prefs: { ...prefs, companionName: prefs.companionName?.trim() || null },
       })
       nav(go === 'invite' ? '/p/profile?invite=1' : '/p/home', { replace: true })
     } catch (e: any) {
@@ -67,6 +70,16 @@ export default function PersonOnboarding() {
       setBusy(false)
     }
   }
+
+  const chips = (key: keyof About, list: string[]) => (
+    <div className="flex flex-wrap gap-2 mb-2">
+      {list.map((x) => (
+        <button key={x} onClick={() => setAbout((a) => ({ ...a, [key]: x }))} className={cx('px-4 py-2.5 rounded-full font-extrabold hairline transition', about[key] === x ? '!border-primary bg-primary text-primary-ink' : 'bg-surface')}>
+          {x}
+        </button>
+      ))}
+    </div>
+  )
 
   return (
     <AuthShell back={back}>
@@ -77,7 +90,7 @@ export default function PersonOnboarding() {
       <AnimatePresence mode="wait">
         <motion.div key={cur} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: 0.25 }} className="mt-5 pb-10">
           {cur === 'address' && (
-            <Step title={t('onb.addressTitle')} mascot="greeting">
+            <Step title={t('onb.addressTitle')}>
               <input className="field !text-xl !min-h-16" value={address} onChange={(e) => setAddress(e.target.value)} autoFocus />
               <p className="text-muted mt-2">{t('onb.addressHint')}</p>
               <Button size="xl" full className="mt-6" onClick={next} disabled={!address.trim()}>
@@ -97,84 +110,35 @@ export default function PersonOnboarding() {
               </Button>
             </Step>
           )}
-          {cur === 'read' && (
-            <Step title={t('onb.readTitle')}>
-              <div className="card p-5">
-                <div className="font-extrabold text-ink" style={{ fontSize: '1.5rem' }}>
-                  {t('onb.readQ')}
-                </div>
-                <div className="flex items-center gap-3 mt-4">
-                  <Type size={18} />
-                  <input type="range" min={1} max={1.6} step={0.05} value={prefs.textScale || 1.1} onChange={(e) => setPrefs((p) => ({ ...p, textScale: Number(e.target.value) }))} className="flex-1 accent-[var(--primary)] h-10" aria-label={t('onb.textSize')} />
-                  <Type size={30} />
-                </div>
-              </div>
-              <div className="font-extrabold mt-6 mb-3">{t('onb.themeTitle')}</div>
-              <ThemePicker value={prefs.theme || 'sage'} onChange={(theme) => setPrefs((p) => ({ ...p, theme }))} />
-              <Button size="xl" full className="mt-6" onClick={next}>
-                {t('common.continue')}
-              </Button>
-            </Step>
-          )}
-          {(QUESTIONS as readonly string[]).includes(cur) && (
-            <Step title={t(`onb.${cur}`)} note={cur === 'q_phone' ? t('onb.supportNote') : undefined}>
-              <div className="flex flex-col gap-3">
-                {(['a', 'b', 'c'] as const).map((o) => (
-                  <BigOption
-                    key={o}
-                    selected={answers[cur as keyof Ans] === o}
-                    label={t(`onb.${cur}_${o}`)}
-                    onClick={() => {
-                      setAnswers((a) => ({ ...a, [cur]: o }))
-                      setTimeout(next, 220)
-                    }}
-                  />
-                ))}
-              </div>
-              <button onClick={next} className="mt-5 w-full text-center font-bold text-muted py-3">
-                {t('common.skip')}
-              </button>
-            </Step>
-          )}
-          {cur === 'suggest' && (
-            <Step title={t('onb.suggested')}>
-              <div className="flex flex-col gap-3">
-                {(['independent', 'assisted', 'supported'] as Mode[]).map((m) => (
-                  <ModeCard key={m} mode={m} selected={(prefs.mode || suggestion.mode) === m} recommended={suggestion.mode === m} onClick={() => setPrefs((p) => ({ ...p, ...suggestFromAnswers(answers).patch, ...presetFor(m), mode: m }))} />
-                ))}
-              </div>
-              <p className="text-sm text-muted mt-3">{t('onb.suggestedNote')} {t('modes.notMedical')}</p>
-              <Button
-                size="xl"
-                full
-                className="mt-5"
-                onClick={() => {
-                  if (!prefs.mode || prefs.mode === user?.prefs.mode) setPrefs((p) => ({ ...p, ...suggestion.patch }))
-                  next()
-                }}
-              >
-                {t('onb.useThis')}
-              </Button>
-            </Step>
-          )}
           {cur === 'companion' && (
-            <Step title={t('onb.companionTitle')} note={t('onb.companionNote')}>
-              <div className="grid grid-cols-3 gap-2.5">
-                {(['aya', 'arman', 'mascot'] as const).map((c) => (
-                  <button key={c} onClick={() => setPrefs((p) => ({ ...p, companion: c }))} className={cx('card p-2 pt-3 flex flex-col items-center gap-1 transition', prefs.companion === c && '!border-primary ring-4 ring-[color-mix(in_oklab,var(--primary)_25%,transparent)]')}>
-                    {c === 'mascot' ? <Mascot size={86} state={prefs.companion === c ? 'greeting' : 'idle'} /> : <Companion who={c} size={86} state={prefs.companion === c ? 'greeting' : 'idle'} />}
-                    <div className="font-extrabold">{t(`companions.${c}`)}</div>
-                    <div className="text-[0.72rem] text-muted text-center leading-tight">{t(`companions.${c}Desc`)}</div>
+            <Step title={t('me.helperTitle')} note={t('me.helperNote')}>
+              <div className="grid grid-cols-2 gap-3">
+                {(['aya', 'arman'] as const).map((c) => (
+                  <button key={c} onClick={() => setPrefs((p) => ({ ...p, companion: c }))} className={cx('card p-3 pt-4 flex flex-col items-center gap-1 transition', who === c && '!border-primary ring-4 ring-[color-mix(in_oklab,var(--primary)_25%,transparent)]')}>
+                    <Companion who={c} size={120} state={who === c ? 'greeting' : 'idle'} />
+                    <div className="font-extrabold text-lg">{c === 'aya' ? t('me.girl') : t('me.boy')}</div>
                   </button>
                 ))}
               </div>
-              {prefs.companion === 'mascot' && (
-                <Field label={t('onb.mascotName')} className="mt-4">
-                  <input className="field" value={prefs.mascotName || ''} placeholder={t('brand.mascot')} onChange={(e) => setPrefs((p) => ({ ...p, mascotName: e.target.value }))} />
-                </Field>
-              )}
+              <Field label={t('me.nameLabel')} className="mt-5">
+                <input className="field !text-xl" value={prefs.companionName || ''} placeholder={t(`companions.${who}`)} maxLength={24} onChange={(e) => setPrefs((p) => ({ ...p, companionName: e.target.value }))} />
+              </Field>
               <Button size="xl" full className="mt-6" onClick={next}>
                 {t('common.continue')}
+              </Button>
+            </Step>
+          )}
+          {cur === 'about' && (
+            <Step title={t('me.aboutTitle')} note={t('me.aboutNote')}>
+              <div className="font-extrabold mb-2">{t('me.color')}</div>
+              {chips('color', d.me.colors)}
+              <div className="font-extrabold mt-5 mb-2">{t('me.animal')}</div>
+              {chips('animal', d.me.animals)}
+              <div className="font-extrabold mt-5 mb-2">{t('me.activity')}</div>
+              {chips('activity', d.me.activities)}
+              <input className="field mt-4" placeholder={t('me.other')} value={about.activity && !d.me.activities.includes(about.activity) ? about.activity : ''} maxLength={40} onChange={(e) => setAbout((a) => ({ ...a, activity: e.target.value }))} />
+              <Button size="xl" full className="mt-6" onClick={next}>
+                {about.color || about.animal || about.activity ? t('common.continue') : t('common.skip')}
               </Button>
             </Step>
           )}
@@ -195,7 +159,7 @@ export default function PersonOnboarding() {
           )}
           {cur === 'done' && (
             <div className="flex flex-col items-center text-center gap-4 pt-4">
-              {prefs.companion === 'aya' || prefs.companion === 'arman' ? <Companion who={prefs.companion} state="celebrating" size={200} /> : <Mascot state="celebrating" size={190} />}
+              <Companion who={who} state="celebrating" size={200} />
               <h1 className="font-display text-3xl font-semibold">{t('onb.doneTitle', { name: address })}</h1>
               <p className="text-lg text-ink-2">{t('onb.doneBody')}</p>
               <Button size="xl" full loading={busy} icon={ArrowRight} className="flex-row-reverse" onClick={() => finish('invite')}>

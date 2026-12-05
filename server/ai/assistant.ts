@@ -34,7 +34,7 @@ export function systemPrompt(personId: string, lang: Lang, vision: boolean) {
   const u = one<any>('SELECT name, timezone FROM users WHERE id = ?', personId)
   const p = one<any>('SELECT preferred_address FROM user_profiles WHERE user_id = ?', personId)
   const prefs = getPrefs(personId)
-  const mascot = prefs.mascotName || (lang === 'en' ? 'Memoro' : 'Меморо')
+  const mascot = prefs.companionName || prefs.mascotName || (lang === 'en' ? 'Memoro' : 'Меморо')
   const family = all<any>('SELECT name, relation FROM family_members WHERE person_id = ? ORDER BY sort', personId)
   const brevity =
     prefs.mode === 'independent' ? 'Answer in 1–3 short sentences.' : 'Answer in 1–2 VERY short, simple sentences (max 20 words total).'

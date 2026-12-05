@@ -67,34 +67,18 @@ export function Profile() {
         <Toggle checked={!p.reduceMotion} onChange={(v) => set({ reduceMotion: !v })} label={t('profile.motion')} desc={t('profile.motionDesc')} />
       </Section>
 
-      <Section icon={Palette} title={t('profile.theme')} tone="peach">
-        <ThemePicker value={p.theme} onChange={(theme) => set({ theme })} />
-      </Section>
-
       <Section icon={Smile} title={t('profile.companion')} tone="lavender">
-        <div className="grid grid-cols-3 gap-2">
-          {(['aya', 'arman', 'mascot'] as const).map((c) => (
+        <div className="grid grid-cols-2 gap-2">
+          {(['aya', 'arman'] as const).map((c) => (
             <button key={c} onClick={() => set({ companion: c })} className={cx('rounded-2xl p-2 flex flex-col items-center gap-1 hairline', p.companion === c && '!border-primary bg-primary-soft')}>
-              {c === 'mascot' ? <Mascot size={70} accessory={p.mascotAccessory} /> : <Companion who={c} size={70} />}
-              <span className="font-extrabold text-sm">{t(`companions.${c}`)}</span>
+              <Companion who={c} size={80} />
+              <span className="font-extrabold text-sm">{c === 'aya' ? t('me.girl') : t('me.boy')}</span>
             </button>
           ))}
         </div>
-        {p.companion === 'mascot' && (
-          <div className="flex flex-col gap-3 mt-4">
-            <Field label={t('profile.mascotName')}>
-              <input className="field" defaultValue={p.mascotName || ''} placeholder={t('brand.mascot')} onBlur={(e) => set({ mascotName: e.target.value || null })} />
-            </Field>
-            <div className="font-bold text-sm text-ink-2">{t('profile.mascotColor')}</div>
-            <div className="flex gap-2">
-              {(['mint', 'lavender', 'peach', 'sky', 'sun'] as const).map((c) => (
-                <button key={c} onClick={() => set({ mascotColor: c })} className={cx('w-11 h-11 rounded-full border-4', p.mascotColor === c ? 'border-ink' : 'border-transparent')} style={{ background: { mint: '#7fd1ae', lavender: '#b4a8f0', peach: '#f7b596', sky: '#9ccdf0', sun: '#f7d77c' }[c] }} aria-label={c} />
-              ))}
-            </div>
-            <div className="font-bold text-sm text-ink-2">{t('profile.accessory')}</div>
-            <Segmented value={p.mascotAccessory} onChange={(v) => set({ mascotAccessory: v })} options={(['none', 'scarf', 'flower', 'glasses', 'cap'] as const).map((a) => ({ value: a, label: t(`accessories.${a}`) }))} />
-          </div>
-        )}
+        <Field label={t('me.nameLabel')} className="mt-4">
+          <input className="field" defaultValue={p.companionName || ''} placeholder={t(`companions.${p.companion === 'arman' ? 'arman' : 'aya'}`)} maxLength={24} onBlur={(e) => set({ companionName: e.target.value.trim() || null })} />
+        </Field>
       </Section>
 
       <Section icon={Volume2} title={t('profile.voice')} tone="sky">
