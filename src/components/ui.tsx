@@ -316,6 +316,7 @@ export function Helper({ prefs, state = 'idle', size = 180, level }: { prefs?: P
 
 export function useHelperName(prefs?: Partial<Prefs> | null) {
   const { t } = useT()
+  if (prefs?.companionName) return prefs.companionName
   if (prefs?.companion === 'aya') return t('companions.aya')
   if (prefs?.companion === 'arman') return t('companions.arman')
   return prefs?.mascotName || t('brand.mascot')

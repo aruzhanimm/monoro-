@@ -206,6 +206,15 @@ const COMPANIONS: Record<'aya' | 'arman', FigureOpts> = {
 /** Human companion (Aya / Arman) — greets, talks, waves, celebrates. */
 export function Companion({ who, state = 'idle', size = 220, className = '' }: { who: 'aya' | 'arman'; state?: MascotState; size?: number; className?: string }) {
   const [blink, setBlink] = useState(false)
+  // Optional 3D avatar: drop /public/companions/aya.png (+ optional aya.mp4) and arman.png (+ arman.mp4). Without files the drawn figure is used.
+  const [media, setMedia] = useState<'pending' | 'img' | 'none'>('pending')
+  const [vid, setVid] = useState(true)
+  useEffect(() => {
+    const i = new Image()
+    i.onload = () => setMedia('img')
+    i.onerror = () => setMedia('none')
+    i.src = `/companions/${who}.png`
+  }, [who])
   useEffect(() => {
     let t: number
     const loop = () => {
@@ -218,6 +227,18 @@ export function Companion({ who, state = 'idle', size = 220, className = '' }: {
     loop()
     return () => clearTimeout(t)
   }, [])
+  if (media === 'img') {
+    const active = state === 'greeting' || state === 'speaking' || state === 'celebrating' || state === 'reminding'
+    return (
+      <motion.div className={className} style={{ width: size, height: size * 1.05 }} animate={{ y: state === 'celebrating' ? [0, -6, 0] : [0, -2, 0] }} transition={{ duration: state === 'celebrating' ? 0.7 : 3.4, repeat: Infinity, ease: 'easeInOut' }} aria-hidden>
+        <div className="relative w-full h-full overflow-hidden rounded-[28%] shadow-soft" style={{ background: 'var(--primary-soft)' }}>
+          <img src={`/companions/${who}.png`} alt="" className="absolute inset-0 w-full h-full object-cover object-top" draggable={false} />
+          {active && vid && <video src={`/companions/${who}.mp4`} autoPlay loop muted playsInline onError={() => setVid(false)} className="absolute inset-0 w-full h-full object-cover object-top" />}
+          {state === 'listening' && <span className="absolute inset-0 rounded-[28%] ring-4 ring-primary animate-pulse" />}
+        </div>
+      </motion.div>
+    )
+  }
   const o = COMPANIONS[who]
   const waving = state === 'greeting' || state === 'reminding'
   const mouth: Face['mouth'] = state === 'speaking' ? 'talk' : state === 'celebrating' || state === 'greeting' ? 'happy' : state === 'thinking' || state === 'sleeping' ? 'calm' : 'smile'

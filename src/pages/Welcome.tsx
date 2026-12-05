@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CalendarHeart, MessageCircleHeart, HeartHandshake, ArrowRight, PlayCircle, UserRound, Users } from 'lucide-react'
 import { Logo } from '../components/Logo'
-import { Mascot } from '../components/Mascot'
+import { Companion } from '../components/People'
 import { Button, LangSwitch, IconBubble, useToast } from '../components/ui'
 import { Blobs } from './Splash'
 import { useT } from '../i18n'
@@ -44,8 +44,8 @@ export function Welcome() {
           <LangSwitch compact />
         </header>
 
-        <motion.main variants={{ show: { transition: { staggerChildren: 0.08 } } }} initial="hidden" animate="show" className="grid lg:grid-cols-[1.05fr_0.95fr] gap-8 lg:gap-14 items-center pt-4 pb-10 lg:pt-12">
-          <div className="order-2 lg:order-1">
+        <motion.main variants={{ show: { transition: { staggerChildren: 0.08 } } }} initial="hidden" animate="show" className="grid landscape:grid-cols-[1.05fr_0.95fr] lg:grid-cols-[1.05fr_0.95fr] gap-8 lg:gap-14 items-center pt-4 pb-10 lg:pt-12">
+          <div className="order-2 landscape:order-1 lg:order-1">
             <motion.div variants={item} className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface/80 hairline text-sm font-bold text-ink-2 backdrop-blur">
               <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
               {t('welcome.hello')}
@@ -82,17 +82,21 @@ export function Welcome() {
             </motion.div>
           </div>
 
-          <motion.div variants={item} className="order-1 lg:order-2 relative flex justify-center">
-            <div className="relative w-full max-w-md aspect-[5/4] sm:aspect-square">
-              <div className="absolute inset-6 rounded-[48px] bg-surface/70 hairline shadow-lift backdrop-blur" />
-              <motion.div className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 160, damping: 14, delay: 0.2 }}>
-                <Mascot state="greeting" size={220} />
-              </motion.div>
-              <FloatCard className="left-0 top-10" delay={0.6} icon={CalendarHeart} tone="peach" title={t('welcome.f1')} />
-              <FloatCard className="right-0 top-1/3" delay={0.8} icon={MessageCircleHeart} tone="lavender" title={t('welcome.f2')} />
-              <FloatCard className="left-6 bottom-6" delay={1} icon={HeartHandshake} tone="sky" title={t('welcome.f3')} />
+          <motion.aside variants={item} className="order-1 landscape:order-2 lg:order-2 relative flex justify-center landscape:sticky landscape:top-6">
+            <div className="relative w-full max-w-md">
+              <div className="absolute inset-0 rounded-[48px] bg-surface/70 hairline shadow-lift backdrop-blur" />
+              <div className="relative grid grid-cols-2 gap-2 px-4 pt-8 pb-6">
+                {(['aya', 'arman'] as const).map((c, i) => (
+                  <motion.div key={c} className="flex flex-col items-center" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 160, damping: 14, delay: 0.2 + i * 0.15 }}>
+                    <Companion who={c} state="greeting" size={170} />
+                    <div className="font-extrabold text-lg mt-1">{t(`companions.${c}`)}</div>
+                    <div className="text-sm text-muted text-center">{t(`companions.${c}Desc`)}</div>
+                  </motion.div>
+                ))}
+              </div>
+              <p className="relative text-center font-bold text-ink-2 px-6 pb-6">{t('welcome.f2d')}</p>
             </div>
-          </motion.div>
+          </motion.aside>
         </motion.main>
 
         <motion.section initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="grid md:grid-cols-3 gap-3 pb-8">

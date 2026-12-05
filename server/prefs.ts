@@ -13,6 +13,7 @@ export type Prefs = {
   speechRate: number
   volume: number
   mascotName: string | null
+  companionName: string | null
   mascotColor: 'mint' | 'lavender' | 'peach' | 'sky' | 'sun'
   mascotAccessory: 'none' | 'scarf' | 'flower' | 'glasses' | 'cap'
   companion: 'mascot' | 'aya' | 'arman'
@@ -32,8 +33,8 @@ export type Prefs = {
 
 export const DEFAULT_PREFS: Prefs = {
   mode: 'independent',
-  theme: 'sage',
-  textScale: 1.1,
+  theme: 'lavender',
+  textScale: 1.2,
   highContrast: false,
   reduceMotion: false,
   voiceEnabled: true,
@@ -42,6 +43,7 @@ export const DEFAULT_PREFS: Prefs = {
   speechRate: 0.95,
   volume: 0.9,
   mascotName: null,
+  companionName: null,
   mascotColor: 'mint',
   mascotAccessory: 'scarf',
   companion: 'aya',
@@ -82,6 +84,9 @@ export function sanitizePrefs(patch: Record<string, any>): Partial<Prefs> {
     else if (k === 'reminderIntervalMin') out[k] = Math.min(240, Math.max(0.5, Number(v) || 10))
     else if (k === 'snoozeMin') out[k] = Math.min(240, Math.max(0.5, Number(v) || 10))
     else if (k === 'reminderMaxRepeats') out[k] = Math.min(5, Math.max(0, Math.round(Number(v) || 0)))
+    else if (k === 'companionName') out[k] = v ? String(v).trim().slice(0, 24) : null
+    else if (k === 'theme') out[k] = 'lavender'
+    else if (k === 'companion') out[k] = v === 'arman' ? 'arman' : 'aya'
     else if (k === 'mascotName') out[k] = v ? String(v).slice(0, 24) : null
     else if (k === 'sections') out[k] = Array.isArray(v) ? v.filter((s) => ['home', 'day', 'family', 'memories', 'profile'].includes(s)) : DEFAULT_PREFS.sections
     else out[k] = v

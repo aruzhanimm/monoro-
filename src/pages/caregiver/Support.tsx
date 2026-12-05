@@ -66,7 +66,6 @@ export function SupportPage() {
           <Card className="p-5">
             <H2>{t('profile.textSize')}</H2>
             <input type="range" min={1} max={1.6} step={0.05} value={draft.textScale} onChange={(e) => set({ textScale: Number(e.target.value) })} className="w-full accent-[var(--primary)] h-10" />
-            <div className="mt-2"><ThemePicker value={draft.theme} onChange={(theme) => set({ theme })} /></div>
             <Toggle checked={draft.highContrast} onChange={(v) => set({ highContrast: v })} label={t('profile.contrast')} />
             <Toggle checked={!draft.reduceMotion} onChange={(v) => set({ reduceMotion: !v })} label={t('profile.motion')} desc={t('profile.motionDesc')} />
             <div className="text-sm font-bold text-ink-2 mt-2 mb-1.5">{t('support.sections')}</div>
@@ -93,7 +92,7 @@ export function SupportPage() {
               </Field>
             </div>
             <Field label={t('profile.companion')}>
-              <Segmented value={draft.companion} onChange={(v) => set({ companion: v })} options={(['aya', 'arman', 'mascot'] as const).map((c) => ({ value: c, label: t(`companions.${c}`) }))} />
+              <Segmented value={draft.companion} onChange={(v) => set({ companion: v })} options={(['aya', 'arman'] as const).map((c) => ({ value: c, label: c === 'aya' ? t('me.girl') : t('me.boy') }))} />
             </Field>
           </Card>
 

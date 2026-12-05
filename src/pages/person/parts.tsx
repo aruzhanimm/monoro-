@@ -9,7 +9,7 @@ import { speak, stopSpeaking } from '../../lib/voice'
 import { fmtTime, fmtWeekday, fmtDayMonth, partOfDay, whoPhrase } from '../../lib/format'
 import { useFamily, useNow, useOccAction, signal } from '../../lib/hooks'
 import { api } from '../../lib/api'
-import { Button, Card, CATEGORY, IconBubble, Sheet, StatusPill, cx, Helper, useToast, Badge } from '../../components/ui'
+import { Button, Card, CATEGORY, IconBubble, Sheet, StatusPill, cx, Helper, useHelperName, useToast, Badge } from '../../components/ui'
 import { Avatar } from '../../components/People'
 import type { Ev, Occurrence, Member } from '../../lib/types'
 import type { MascotState } from '../../components/Mascot'
@@ -209,7 +209,7 @@ export function TalkButton({ big }: { big?: boolean }) {
   const { t } = useT()
   const { user } = useAuth()
   const nav = useNavigate()
-  const name = user?.prefs.companion === 'aya' ? t('companions.aya') : user?.prefs.companion === 'arman' ? t('companions.arman') : user?.prefs.mascotName || t('brand.mascot')
+  const name = useHelperName(user?.prefs)
   return (
     <motion.button
       whileTap={{ scale: 0.97 }}

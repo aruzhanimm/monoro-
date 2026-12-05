@@ -120,7 +120,7 @@ export function seedDemo(lang: Lang = 'ru', timezone = 'Asia/Almaty') {
       JSON.stringify([L('Вязание', 'Knitting', 'Тоқу')[lang], L('Казахские песни', 'Kazakh songs', 'Қазақ әндері')[lang], L('Комнатные цветы', 'House plants', 'Бөлме гүлдері')[lang]]),
       PEOPLE[0].name[lang], PEOPLE[0].phone, '1952-03-14', pid,
     )
-    savePrefs(pid, { mode: 'independent', theme: 'sage', textScale: 1.15, adaptiveConsent: true, companion: 'aya', mascotColor: 'mint', mascotAccessory: 'scarf' }, pid)
+    savePrefs(pid, { mode: 'independent', theme: 'lavender', textScale: 1.15, adaptiveConsent: true, companion: 'aya', mascotColor: 'mint', mascotAccessory: 'scarf' }, pid)
 
     const cid = upsertUser(DEMO.caregiver.email, 'caregiver', PEOPLE[0].name[lang], lang, tz, 'daughter', PEOPLE[0].phone, PEOPLE[0].name[lang])
     run('UPDATE users SET photo = ? WHERE id = ?', PEOPLE[0].photo, cid)
