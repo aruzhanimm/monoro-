@@ -14,6 +14,7 @@ process.env.DEMO_ENABLED = '1'
 const { app } = await import('../server/index.ts')
 const { tick } = await import('../server/engine/reminders.ts')
 const { db } = await import('../server/db.ts')
+const { upgradeDemoPortraits } = await import('../server/seed/demo.ts')
 
 let server: Server
 let base = ''
@@ -219,6 +220,36 @@ test('revoking access removes it immediately; account deletion erases data', asy
 test('demo household seeds and is clearly flagged', async () => {
   const r = await call('/demo/start', { body: { role: 'person', lang: 'en', timezone: 'Europe/Istanbul' } })
   assert.equal(r.json.user.isDemo, true)
+  assert.equal(r.json.user.photo, '/assets/demo-family/bibigul.webp')
   const fam = await call('/family', { token: r.json.token })
-  assert.ok(fam.json.members.length >= 5)
+  assert.deepEqual(
+    fam.json.members.map((member: { photo: string }) => member.photo),
+    ['aigul', 'erlan', 'alina', 'timur', 'sara'].map((name) => `/assets/demo-family/${name}.webp`),
+  )
+  const caregiver = await call('/demo/start', { body: { role: 'caregiver' } })
+  assert.equal(caregiver.json.user.photo, '/assets/demo-family/aigul.webp')
+})
+
+test('demo portrait upgrade preserves existing accounts, cards and custom photos', async () => {
+  const r = await call('/demo/start', { body: { role: 'person' } })
+  const personId = r.json.user.id
+  const fam = await call('/family', { token: r.json.token })
+  const [aigul, erlan] = fam.json.members
+  const oldBibigul = 'illu:avatar:{"g":"f","age":"senior","skin":1,"hair":"scarf","hairColor":"#8a7a6e","bg":"mint","glasses":true}'
+  const oldAigul = 'illu:avatar:{"g":"f","age":"adult","skin":2,"hair":"long","hairColor":"#2b1d16","bg":"peach","earrings":true}'
+  const customPhoto = 'https://example.org/portrait.jpg'
+  db.prepare('UPDATE users SET photo = ? WHERE id = ?').run(oldBibigul, personId)
+  const updateMember = db.prepare('UPDATE family_members SET photo = ? WHERE id = ?')
+  updateMember.run(oldAigul, aigul.id)
+  updateMember.run(customPhoto, erlan.id)
+  upgradeDemoPortraits()
+  upgradeDemoPortraits()
+
+  const me = await call('/auth/me', { token: r.json.token })
+  assert.equal(me.json.user.id, personId)
+  assert.equal(me.json.user.photo, '/assets/demo-family/bibigul.webp')
+  const upgraded = await call('/family', { token: r.json.token })
+  assert.deepEqual(upgraded.json.members.map((member: { id: string }) => member.id), fam.json.members.map((member: { id: string }) => member.id))
+  assert.equal(upgraded.json.members[0].photo, '/assets/demo-family/aigul.webp')
+  assert.equal(upgraded.json.members[1].photo, customPhoto)
 })

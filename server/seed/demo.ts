@@ -17,37 +17,48 @@ export const DEMO = {
 type L3 = Record<Lang, string>
 const L = (ru: string, en: string, kk: string): L3 => ({ ru, en, kk })
 
-const avatar = (o: Record<string, any>) => `illu:avatar:${JSON.stringify(o)}`
+const legacyAvatar = (options: Record<string, string | number | boolean>) => `illu:avatar:${JSON.stringify(options)}`
+const portrait = (name: string) => `/assets/demo-family/${name}.webp`
+
+const BIBIGUL = {
+  photo: portrait('bibigul'),
+  legacyPhoto: legacyAvatar({ g: 'f', age: 'senior', skin: 1, hair: 'scarf', hairColor: '#8a7a6e', bg: 'mint', glasses: true }),
+}
 
 const PEOPLE = [
   {
     key: 'aigul', name: L('Айгуль', 'Aigul', 'Айгүл'), relation: 'daughter', phone: '+70000000001',
-    photo: avatar({ g: 'f', age: 'adult', skin: 2, hair: 'long', hairColor: '#2b1d16', bg: 'peach', earrings: true }),
+    photo: portrait('aigul'),
+    legacyPhoto: legacyAvatar({ g: 'f', age: 'adult', skin: 2, hair: 'long', hairColor: '#2b1d16', bg: 'peach', earrings: true }),
     description: L('Ваша дочь. Работает учителем в школе. Часто приходит к вам по субботам.', 'Your daughter. She works as a school teacher and often visits you on Saturdays.', 'Қызыңыз. Мектепте мұғалім болып істейді. Сенбі күндері жиі келеді.'),
     important: L('Живёт в 15 минутах от вас. Звоните ей в любое время.', 'Lives 15 minutes away. You can call her any time.', 'Сізден 15 минуттық жерде тұрады. Кез келген уақытта қоңырау шалыңыз.'),
     voiceNote: L('Мама, я тебя очень люблю. Скоро приду, принесу твои любимые баурсаки.', 'Mum, I love you very much. I will come soon and bring your favourite baursaks.', 'Апа, сізді қатты жақсы көремін. Жақында келемін, сүйікті бауырсағыңызды әкелемін.'),
   },
   {
     key: 'erlan', name: L('Ерлан', 'Erlan', 'Ерлан'), relation: 'son', phone: '+70000000002',
-    photo: avatar({ g: 'm', age: 'adult', skin: 2, hair: 'short', hairColor: '#1d1410', bg: 'sky', beard: true }),
+    photo: portrait('erlan'),
+    legacyPhoto: legacyAvatar({ g: 'm', age: 'adult', skin: 2, hair: 'short', hairColor: '#1d1410', bg: 'sky', beard: true }),
     description: L('Ваш сын. Инженер, живёт в Астане. Звонит вам по воскресеньям вечером.', 'Your son. An engineer who lives in Astana. He calls you on Sunday evenings.', 'Ұлыңыз. Инженер, Астанада тұрады. Жексенбі кеші қоңырау шалады.'),
     important: L('Можно звонить вечером после 18:00.', 'Best to call in the evening after 6 pm.', 'Кешкі 18:00-ден кейін қоңырау шалған дұрыс.'),
   },
   {
     key: 'alina', name: L('Алина', 'Alina', 'Алина'), relation: 'granddaughter', phone: '+70000000003',
-    photo: avatar({ g: 'f', age: 'young', skin: 1, hair: 'pony', hairColor: '#4a2e1f', bg: 'lavender' }),
+    photo: portrait('alina'),
+    legacyPhoto: legacyAvatar({ g: 'f', age: 'young', skin: 1, hair: 'pony', hairColor: '#4a2e1f', bg: 'lavender' }),
     description: L('Ваша внучка, дочь Айгуль. Учится в университете на дизайнера.', 'Your granddaughter, Aigul’s daughter. She studies design at university.', 'Немереңіз, Айгүлдің қызы. Университетте дизайнер мамандығында оқиды.'),
     important: L('Любит, когда вы рассказываете истории о молодости.', 'She loves hearing your stories about when you were young.', 'Жастық шағыңыз туралы әңгімелерді тыңдағанды жақсы көреді.'),
   },
   {
     key: 'timur', name: L('Тимур', 'Timur', 'Тимур'), relation: 'grandson', phone: null,
-    photo: avatar({ g: 'm', age: 'child', skin: 2, hair: 'short', hairColor: '#2b1d16', bg: 'mint' }),
+    photo: portrait('timur'),
+    legacyPhoto: legacyAvatar({ g: 'm', age: 'child', skin: 2, hair: 'short', hairColor: '#2b1d16', bg: 'mint' }),
     description: L('Ваш внук, сын Ерлана. Ему 10 лет, он играет в футбол.', 'Your grandson, Erlan’s son. He is 10 and plays football.', 'Немереңіз, Ерланның ұлы. 10 жаста, футбол ойнайды.'),
     important: L('', '', ''),
   },
   {
     key: 'sara', name: L('Сара', 'Sara', 'Сара'), relation: 'neighbor', phone: '+70000000005',
-    photo: avatar({ g: 'f', age: 'senior', skin: 3, hair: 'scarf', hairColor: '#7a6a5e', bg: 'sun', glasses: true }),
+    photo: portrait('sara'),
+    legacyPhoto: legacyAvatar({ g: 'f', age: 'senior', skin: 3, hair: 'scarf', hairColor: '#7a6a5e', bg: 'sun', glasses: true }),
     description: L('Ваша соседка из квартиры 12. Вы дружите много лет.', 'Your neighbour from flat 12. You have been friends for many years.', 'Көршіңіз, 12-пәтерде тұрады. Көп жылдан бері доссыздар.'),
     important: L('У Сары есть запасной ключ от вашей квартиры.', 'Sara has a spare key to your flat.', 'Сарада пәтеріңіздің қосалқы кілті бар.'),
   },
@@ -112,7 +123,7 @@ export function seedDemo(lang: Lang = 'ru', timezone = 'Asia/Almaty') {
     const personName = { ru: 'Бибигуль Ахметова', en: 'Bibigul Akhmetova', kk: 'Бибігүл Ахметова' }[lang]
     const address = { ru: 'Бибигуль апа', en: 'Bibigul', kk: 'Бибігүл апа' }[lang]
     const pid = upsertUser(DEMO.person.email, 'person', personName, lang, tz, null, '+70000000000', address)
-    run('UPDATE users SET photo = ? WHERE id = ?', avatar({ g: 'f', age: 'senior', skin: 1, hair: 'scarf', hairColor: '#8a7a6e', bg: 'mint', glasses: true }), pid)
+    run('UPDATE users SET photo = ? WHERE id = ?', BIBIGUL.photo, pid)
     run(
       'UPDATE user_profiles SET about = ?, habits = ?, hobbies = ?, trusted_contact_name = ?, trusted_contact_phone = ?, birth_date = ? WHERE user_id = ?',
       L('Много лет работала врачом-педиатром в Алматы. Любит чай с молоком.', 'Worked for many years as a children’s doctor in Almaty. Loves tea with milk.', 'Көп жыл Алматыда балалар дәрігері болып істеген. Сүтті шайды жақсы көреді.')[lang],
@@ -231,6 +242,27 @@ export function seedDemo(lang: Lang = 'ru', timezone = 'Asia/Almaty') {
     for (let i = 0; i < 6; i++) run("INSERT INTO activity_logs (id, person_id, actor_id, type, data, created_at) VALUES (?,?,?, 'signal_replay_audio', '{}', ?)", id(), pid, pid, now() - i * 3600e3)
     run("INSERT INTO activity_logs (id, person_id, actor_id, type, data, created_at) VALUES (?,?,?, 'caregiver_connected', '{}', ?)", id(), pid, pid, now() - 29 * 86400e3)
     return { personId: pid, caregiverId: cid }
+  })
+}
+
+/** Replace the original demo illustrations in place, preserving any uploaded photos. */
+export function upgradeDemoPortraits() {
+  const person = one<{ id: string }>('SELECT id FROM users WHERE email = ? AND is_demo = 1', DEMO.person.email)
+  if (!person) return
+
+  const aigul = PEOPLE[0]
+  tx(() => {
+    run('UPDATE users SET photo = ? WHERE id = ? AND photo = ?', BIBIGUL.photo, person.id, BIBIGUL.legacyPhoto)
+    run('UPDATE users SET photo = ? WHERE email = ? AND is_demo = 1 AND photo = ?', aigul.photo, DEMO.caregiver.email, aigul.legacyPhoto)
+    for (const member of PEOPLE) {
+      run('UPDATE family_members SET photo = ? WHERE person_id = ? AND photo = ?', member.photo, person.id, member.legacyPhoto)
+    }
+    run(
+      `UPDATE notifications SET data = json_set(data, '$.senderPhoto', ?)
+       WHERE person_id = ? AND type = 'family_note'
+         AND CASE WHEN json_valid(data) THEN json_extract(data, '$.senderPhoto') END = ?`,
+      aigul.photo, person.id, aigul.legacyPhoto,
+    )
   })
 }
 

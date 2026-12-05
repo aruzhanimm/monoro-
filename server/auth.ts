@@ -83,7 +83,7 @@ export function verifyActionToken(token: string) {
 /** Signed, expiring URL for private files (photos / audio are never public). */
 export function signedFileUrl(fileId: string | null | undefined): string | null {
   if (!fileId) return null
-  if (fileId.startsWith('illu:') || fileId.startsWith('http')) return fileId
+  if (fileId.startsWith('illu:') || fileId.startsWith('http') || /^\/assets\/demo-family\/[a-z]+\.webp$/.test(fileId)) return fileId
   const exp = Date.now() + 1000 * 60 * 60 * 6
   const sig = createHmac('sha256', config.secret).update(`file:${fileId}:${exp}`).digest('base64url')
   return `/api/files/${fileId}?exp=${exp}&sig=${sig}`
