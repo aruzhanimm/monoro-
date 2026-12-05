@@ -37,6 +37,22 @@ function Root() {
 }
 
 /** Live alerts: full-screen reminder for the person, toasts for caregivers. */
+function VoiceFallbackNotice() {
+  const toast = useToast()
+  const { t } = useT()
+  useEffect(() => {
+    let shown = false
+    const on = () => {
+      if (shown) return
+      shown = true
+      toast({ title: t('errors.tts_quota'), tone: 'sun' })
+    }
+    window.addEventListener('esim:voice-fallback', on)
+    return () => window.removeEventListener('esim:voice-fallback', on)
+  }, [toast, t])
+  return null
+}
+
 function LiveLayer() {
   const { user } = useAuth()
   const { last, reminderId, openReminder } = useRealtime()
@@ -48,7 +64,7 @@ function LiveLayer() {
   useEffect(() => {
     if (!last || seen.current === last.id || !user) return
     seen.current = last.id
-    if (user.role === 'caregiver' && ['escalation', 'task_help', 'contact_help', 'contact_callback', 'contact_message', 'device_alert', 'connect_ok'].includes(last.type)) {
+    if (user.role === 'caregiver' && ['escalation', 'task_help', 'contact_help', 'contact_callback', 'contact_message', 'device_alert', 'connect_ok', 'family_note'].includes(last.type)) {
       toast({ title: last.title, body: last.body, tone: last.type === 'escalation' || last.type.includes('help') ? 'rose' : 'primary', action: { label: t('common.seeAll'), onClick: () => nav(last.url) } })
       try {
         navigator.vibrate?.([120, 60, 120])
@@ -84,6 +100,7 @@ export default function App() {
         </Routes>
       </Suspense>
       <LiveLayer />
+      <VoiceFallbackNotice />
     </MotionConfig>
   )
 }

@@ -2,11 +2,11 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { X, Check, Volume2, RotateCcw } from 'lucide-react'
+import { X, Check, Volume2, RotateCcw, MapPin, ExternalLink } from 'lucide-react'
 import { useT } from '../../i18n'
 import { useAuth } from '../../lib/auth'
 import { api } from '../../lib/api'
-import { Helper, Skeleton, Button } from '../../components/ui'
+import { Helper, Skeleton, Button, Sheet } from '../../components/ui'
 import { useSpeaker } from './parts'
 import { signal } from '../../lib/hooks'
 import type { Routine } from '../../lib/types'
@@ -19,6 +19,7 @@ export function RoutinePage() {
   const { user } = useAuth()
   const q = useQuery<{ routine: Routine }>({ queryKey: ['routine', id], queryFn: () => api(`/routines/${id}`) })
   const [i, setI] = useState(0)
+  const [mapOpen, setMapOpen] = useState(false)
   const { say, speaking, stop } = useSpeaker()
   const r = q.data?.routine
   const finished = r && i >= r.steps.length
@@ -74,6 +75,7 @@ export function RoutinePage() {
               {t('routine.listen')}
             </Button>
           )}
+          {r?.icon === 'footprints' && <Button variant="surface" icon={MapPin} onClick={() => setMapOpen(true)}>{t('interaction.walkMap')}</Button>}
           {finished && (
             <>
               <Button size="xl" onClick={() => nav(-1)}>{t('common.done')}</Button>
@@ -82,6 +84,34 @@ export function RoutinePage() {
           )}
         </div>
       </div>
+      <Sheet open={mapOpen} onClose={() => setMapOpen(false)} title={t('interaction.walkMap')}>
+        {user?.isDemo && (
+          <>
+            <h2 className="mb-2 font-extrabold">{t('interaction.walkPlace')}</h2>
+            <iframe
+              title={t('interaction.walkPlace')}
+              src="https://maps.google.com/maps?q=43.2231%2C76.9205&z=15&output=embed"
+              className="mb-3 h-64 w-full rounded-2xl border border-line"
+              referrerPolicy="no-referrer"
+            />
+          </>
+        )}
+        <a href={mapsUrl(user?.isDemo ? DEMO_WALK : null, t('interaction.parkQuery'))} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-primary px-4 font-extrabold text-primary-ink">
+          <ExternalLink size={18} /> {t(user?.isDemo ? 'interaction.openMap' : 'interaction.findPark')}
+        </a>
+        <a href={user?.isDemo ? 'https://2gis.kz/almaty/search/Ботанический%20сад' : 'https://2gis.kz/'} target="_blank" rel="noopener noreferrer" className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-2xl text-sm font-bold text-muted">
+          {t('interaction.open2gis')}
+        </a>
+      </Sheet>
     </div>
   )
+}
+
+const DEMO_WALK = { lat: 43.2231, lng: 76.9205, name: 'Botanical Garden, Almaty' }
+
+/** Opens the phone's own maps app: Apple Maps on iPhone/iPad, Google Maps elsewhere. */
+function mapsUrl(place: { lat: number; lng: number; name: string } | null, query: string) {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  if (place) return ios ? `https://maps.apple.com/?ll=${place.lat},${place.lng}&q=${encodeURIComponent(place.name)}` : `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`
+  return ios ? `https://maps.apple.com/?q=${encodeURIComponent(query)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
 }

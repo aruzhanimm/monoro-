@@ -15,7 +15,7 @@ const TOPIC_KEYS: Record<string, string[]> = {
   help: ['help'],
   connections: ['connections'],
   smarthome: ['smarthome'],
-  routines: ['routines'],
+  routines: ['routines', 'routine'],
 }
 
 export type LiveNotification = { id: string; type: string; title: string; body: string; url: string; data: any }
@@ -65,7 +65,12 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         setLast(n)
         qc.invalidateQueries({ queryKey: ['notifications'] })
         if (n.type === 'family_note') qc.invalidateQueries({ queryKey: ['notes'] })
-        if (user.role === 'person' && n.type === 'reminder' && n.data?.occurrenceId) setReminderId(n.data.occurrenceId)
+        if (user.role === 'person' && n.type === 'reminder' && n.data?.occurrenceId) {
+          if (n.data.attempt) {
+            try { sessionStorage.setItem(`esim.shown.${n.data.occurrenceId}.${n.data.attempt}`, '1') } catch {}
+          }
+          setReminderId(n.data.occurrenceId)
+        }
       })
       es.onerror = () => {
         setConnected(false)
@@ -84,7 +89,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     }, 10_000)
     // Messages from the service worker (notification click while app open)
     const onMsg = (e: MessageEvent) => {
-      if (e.data?.type === 'open-reminder' && e.data.occurrenceId) setReminderId(e.data.occurrenceId)
+      if (user.role === 'person' && e.data?.occurrenceId && (e.data.type === 'open-reminder' || (e.data.type === 'push' && e.data.kind === 'reminder'))) setReminderId(e.data.occurrenceId)
       if (e.data?.type === 'action-done') qc.invalidateQueries({ queryKey: ['today'] })
     }
     navigator.serviceWorker?.addEventListener('message', onMsg)

@@ -4,7 +4,7 @@ import { HttpError, rateLimit } from '../auth.ts'
 import { resolvePerson } from '../access.ts'
 import { config } from '../config.ts'
 import { ask, assistantProvider } from '../ai/assistant.ts'
-import { aiEnabled, transcribe, speak } from '../ai/openai.ts'
+import { speechEnabled, synthesizeSpeech, transcribeSpeech, speechStatus, SpeechUnavailable, sttEnabled } from '../ai/speech.ts'
 import { asLang } from '../i18n.ts'
 import { getPrefs, savePrefs } from '../prefs.ts'
 import { summary, aiSummary, computeSuggestions, assistantStats } from '../insights.ts'
@@ -14,7 +14,7 @@ import { all } from '../db.ts'
 export const assistantRouter = Router()
 
 function decodeDataUrl(d: string, kinds: RegExp) {
-  const m = /^data:([\w/+.-]+)(?:;[\w=.-]+)*;base64,(.+)$/s.exec(String(d || ''))
+  const m = /^data:([\w/+.-]+)(?:;[\w=.+-]+)*;base64,(.+)$/s.exec(String(d || ''))
   if (!m || !kinds.test(m[1])) throw new HttpError(400, 'bad_media')
   const buf = Buffer.from(m[2], 'base64')
   if (buf.length > 10 * 1024 * 1024) throw new HttpError(413, 'too_large')
@@ -26,12 +26,34 @@ assistantRouter.get('/status', (_req, res) => {
   res.json({
     ai: provider !== 'basic',
     provider,
-    stt: aiEnabled(),
+    stt: sttEnabled(),
     chatModel: provider === 'gemini' ? config.geminiModel : config.chatModel,
     visionModel: provider === 'gemini' ? config.geminiModel : config.visionModel,
-    sttModel: config.sttModel,
-    ttsModel: config.ttsModel,
+    sttModel: config.geminiKey ? config.geminiSttModel : config.sttModel,
+    ttsModel: config.geminiKey ? config.geminiTtsModel : config.ttsModel,
+    speech: speechStatus(),
   })
+})
+
+async function recognize(audio: string, personId: string, lang: ReturnType<typeof asLang>, strict: boolean) {
+  if (!sttEnabled()) throw new HttpError(503, 'voice_needs_ai')
+  const { mime, buf } = decodeDataUrl(audio, /^audio\//)
+  const names = all<{ name: string }>('SELECT name FROM family_members WHERE person_id = ? LIMIT 20', personId).map((m) => m.name)
+  try {
+    return (await transcribeSpeech(buf, mime, lang, names, strict)).slice(0, 1000)
+  } catch (e: any) {
+    if (e instanceof SpeechUnavailable) throw new HttpError(503, e.reason === 'quota' ? 'stt_quota' : 'voice_needs_ai')
+    console.warn('[stt] Provider request failed:', e?.status || e?.name)
+    throw new HttpError(502, 'stt_failed')
+  }
+}
+
+assistantRouter.post('/transcribe', async (req, res) => {
+  const u = req.user!
+  if (u.role !== 'person') throw new HttpError(403, 'assistant_is_for_person')
+  rateLimit(`stt:${u.id}`, 40, 5 * 60 * 1000)
+  const transcript = await recognize(req.body?.audio, u.id, asLang(req.body?.lang || u.language), req.body?.strictLang === true)
+  res.json({ transcript })
 })
 
 /** Main entry: text and/or recorded audio and/or a camera photo. */
@@ -44,17 +66,8 @@ assistantRouter.post('/ask', async (req, res) => {
   let transcript: string | null = null
   let sttMs = 0
   if (b.audio) {
-    if (!aiEnabled()) throw new HttpError(503, 'voice_needs_ai')
-    const { mime, buf } = decodeDataUrl(b.audio, /^audio\//)
     const t0 = Date.now()
-    const names = all<any>('SELECT name FROM family_members WHERE person_id = ?', u.id).map((m) => m.name).join(', ')
-    const lang = asLang(b.lang || u.language)
-    try {
-      transcript = (await transcribe(buf, mime, { language: b.strictLang ? lang : undefined, prompt: `Memoro. ${names}.` })).trim()
-    } catch (e: any) {
-      console.warn('[stt]', e.message)
-      throw new HttpError(502, 'stt_failed')
-    }
+    transcript = await recognize(b.audio, u.id, asLang(b.lang || u.language), b.strictLang === true)
     sttMs = Date.now() - t0
     text = transcript
     if (!text) return res.json({ transcript: '', reply: '', empty: true })
@@ -72,7 +85,7 @@ assistantRouter.post('/ask', async (req, res) => {
 
 assistantRouter.post('/tts', async (req, res) => {
   const u = req.user!
-  if (!aiEnabled()) throw new HttpError(503, 'tts_unavailable')
+  if (!speechEnabled()) throw new HttpError(503, 'tts_unavailable')
   rateLimit(`tts:${u.id}`, 60, 5 * 60 * 1000)
   const text = String(req.body?.text || '').slice(0, 1200)
   if (!text) throw new HttpError(400, 'empty')
@@ -80,12 +93,14 @@ assistantRouter.post('/tts', async (req, res) => {
   const prefs = getPrefs(personId)
   const voice = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse'].includes(req.body?.voice) ? req.body.voice : prefs.voice
   try {
-    const buf = await speak(text, asLang(req.body?.lang || u.language), voice, prefs.speechRate)
-    res.setHeader('Content-Type', 'audio/mpeg')
+    const { buffer, mime, provider } = await synthesizeSpeech(text, asLang(req.body?.lang || u.language), voice, prefs.speechRate, { male: prefs.companion === 'arman' })
+    res.setHeader('Content-Type', mime)
+    res.setHeader('X-Speech-Provider', provider)
     res.setHeader('Cache-Control', 'private, max-age=86400')
-    res.send(buf)
+    res.send(buffer)
   } catch (e: any) {
-    console.warn('[tts]', e.message)
+    if (e instanceof SpeechUnavailable) throw new HttpError(503, e.reason === 'quota' ? 'tts_quota' : 'tts_unavailable')
+    console.warn('[tts] Provider request failed:', e?.status || e?.name)
     throw new HttpError(502, 'tts_failed')
   }
 })

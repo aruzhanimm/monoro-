@@ -1,16 +1,16 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Sun, Moon, Sunrise, Sunset, Volume2, Square, Mic, Phone, PhoneCall, MessageSquareText, LifeBuoy, Check, Clock, ChevronRight, HeartHandshake, MapPin, Siren } from 'lucide-react'
-import { useT } from '../../i18n'
+import { useT, type Lang } from '../../i18n'
 import { useAuth } from '../../lib/auth'
 import { speak, stopSpeaking } from '../../lib/voice'
 import { fmtTime, fmtWeekday, fmtDayMonth, partOfDay, whoPhrase } from '../../lib/format'
 import { useFamily, useNow, useOccAction, signal } from '../../lib/hooks'
 import { api } from '../../lib/api'
 import { Button, Card, CATEGORY, IconBubble, Sheet, StatusPill, cx, Helper, useHelperName, useToast, Badge } from '../../components/ui'
-import { Avatar } from '../../components/People'
+import { Avatar, Photo } from '../../components/People'
 import type { Ev, Occurrence, Member } from '../../lib/types'
 import type { MascotState } from '../../components/Mascot'
 
@@ -18,19 +18,20 @@ export function useSpeaker() {
   const { user } = useAuth()
   const { lang } = useT()
   const [speaking, setSpeaking] = useState(false)
+  const owner = useRef(Symbol('speaker')).current
   const p = user?.prefs
   const say = useCallback(
-    async (text: string, opts: { force?: boolean } = {}) => {
+    async (text: string, opts: { force?: boolean; lang?: Lang } = {}) => {
       if (!p?.voiceEnabled && !opts.force) return 'none'
-      return speak(text, { lang, rate: p?.speechRate, volume: p?.volume, voice: p?.voice, onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false) })
+      return speak(text, { lang: opts.lang || lang, rate: p?.speechRate, volume: p?.volume, voice: p?.voice, owner, onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false) })
     },
-    [lang, p?.voiceEnabled, p?.speechRate, p?.volume, p?.voice],
+    [lang, p?.voiceEnabled, p?.speechRate, p?.volume, p?.voice, owner],
   )
-  useEffect(() => () => stopSpeaking(), [])
+  useEffect(() => () => stopSpeaking(owner), [owner])
   const stop = useCallback(() => {
-    stopSpeaking()
+    stopSpeaking(owner)
     setSpeaking(false)
-  }, [])
+  }, [owner])
   return { speaking, say, stop }
 }
 
@@ -77,7 +78,7 @@ export function DayClock({ compact = false }: { compact?: boolean }) {
         <div className={cx('font-display font-semibold leading-none mt-1 text-[#1d2a23]', compact ? 'text-[2rem]' : 'text-[2.6rem]')}>{fmtWeekday(now, lang)}</div>
         <div className="flex items-end gap-3 mt-2 text-[#1d2a23]">
           <div className={cx('font-extrabold', compact ? 'text-xl' : 'text-2xl')}>{fmtDayMonth(now, lang)}</div>
-          <div className={cx('ml-auto font-black tabular-nums', compact ? 'text-3xl' : 'text-[2.6rem] leading-none')}>{fmtTime(now, lang)}</div>
+          <div className={cx('ml-auto shrink-0 whitespace-nowrap font-black tabular-nums', compact ? 'text-3xl' : 'text-[2.6rem] leading-none')}>{fmtTime(now, lang)}</div>
         </div>
       </div>
     </div>
@@ -86,16 +87,17 @@ export function DayClock({ compact = false }: { compact?: boolean }) {
 
 export function HelperBubble({ text, state = 'idle', size = 150, autoSay = false }: { text: string; state?: MascotState; size?: number; autoSay?: boolean }) {
   const { user } = useAuth()
+  const { lang, t } = useT()
   const { speaking, say, stop } = useSpeaker()
   useEffect(() => {
     if (!autoSay || !user?.prefs.autoSpeak) return
-    const k = `esim.greeted.${new Date().toDateString()}.${text.length}`
+    const k = `esim.greeted.${user.id}.${lang}.${new Date().toDateString()}`
     try {
       if (sessionStorage.getItem(k)) return
       sessionStorage.setItem(k, '1')
     } catch {}
     say(text)
-  }, [autoSay])
+  }, [autoSay, user?.id, user?.prefs.autoSpeak, lang])
   return (
     <div className="flex items-end gap-2">
       <button onClick={() => (speaking ? stop() : say(text, { force: true }))} className="shrink-0 -mb-2" aria-label="helper">
@@ -103,7 +105,7 @@ export function HelperBubble({ text, state = 'idle', size = 150, autoSay = false
       </button>
       <motion.div initial={{ opacity: 0, scale: 0.9, x: -10 }} animate={{ opacity: 1, scale: 1, x: 0 }} className="relative card px-4 py-3.5 mb-6 flex-1 !rounded-[24px] !rounded-bl-md">
         <p className="text-[1.15rem] font-bold leading-snug">{text}</p>
-        <button onClick={() => (speaking ? stop() : say(text, { force: true }))} className="mt-2 inline-flex items-center gap-1.5 text-primary font-extrabold text-sm" aria-label="listen">
+        <button onClick={() => (speaking ? stop() : say(text, { force: true }))} className="mt-2 inline-flex items-center gap-1.5 text-primary font-extrabold text-sm" aria-label={t(speaking ? 'common.stop' : 'common.listen')}>
           {speaking ? <Square size={16} /> : <Volume2 size={16} />}
         </button>
       </motion.div>
@@ -157,7 +159,9 @@ export function TaskCard({ occ, big, hero }: { occ: Occurrence; big?: boolean; h
   return (
     <div className={cx('card overflow-hidden', hero ? 'p-5' : 'p-4', done && 'opacity-80')}>
       <button className="flex items-center gap-4 w-full text-left" onClick={() => !occ.virtual && nav(`/p/reminder/${occ.id}`)}>
-        <IconBubble icon={meta.icon} tone={meta.tone} size={hero ? 72 : big ? 60 : 52} />
+        {occ.task.photo
+          ? <Photo src={occ.task.photo} alt="" className="size-16 shrink-0 rounded-2xl" />
+          : <IconBubble icon={meta.icon} tone={meta.tone} size={hero ? 72 : big ? 60 : 52} />}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 text-muted font-extrabold">
             <Clock size={15} /> {fmtTime(occ.scheduledAt, lang)}

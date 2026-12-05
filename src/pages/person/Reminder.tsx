@@ -9,6 +9,7 @@ import { api } from '../../lib/api'
 import { fmtTime } from '../../lib/format'
 import { useOccAction } from '../../lib/hooks'
 import { Helper, CATEGORY, IconBubble, cx, Badge, DemoBadge } from '../../components/ui'
+import { Photo } from '../../components/People'
 import { useSpeaker, ContactSheet } from './parts'
 import type { Occurrence } from '../../lib/types'
 import type { MascotState } from '../../components/Mascot'
@@ -36,12 +37,11 @@ export function ReminderTakeover({ occurrenceId, onClose }: { occurrenceId: stri
 
   useEffect(() => {
     if (!occ || spoke.current || already) return
-    spoke.current = true
-    try {
-      navigator.vibrate?.([200, 100, 200])
-    } catch {}
-    playChime()
     const id = setTimeout(async () => {
+      spoke.current = true
+      try { navigator.vibrate?.([200, 100, 200]) } catch {}
+      playChime()
+      if (occ.task.voiceReminder === false) return
       const r = await say(line)
       if (r === 'blocked') setBlocked(true)
     }, 700)
@@ -107,6 +107,7 @@ export function ReminderTakeover({ occurrenceId, onClose }: { occurrenceId: stri
                     {occ?.task.description && <div className="text-lg text-ink-2 mt-1">{occ.task.description}</div>}
                   </div>
                 </div>
+                {occ?.task.photo && <Photo src={occ.task.photo} alt={occ.task.title} className="mt-3 aspect-[16/10] w-full rounded-2xl" />}
                 {isMed && (
                   <div className="mt-3 rounded-[22px] bg-lavender-soft p-4 flex gap-3 text-left text-[1.05rem] font-bold text-[#3d3270]">
                     <Pill className="shrink-0 mt-0.5" /> {t('reminder.medNote')}

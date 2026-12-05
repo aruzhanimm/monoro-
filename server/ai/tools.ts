@@ -1,11 +1,13 @@
-import { all, one, j, now } from '../db.ts'
+import { all, one, run, tx, j, now, logActivity } from '../db.ts'
 import { localDate, addDays, zonedToUtc, localTime } from '../time.ts'
 import { fmtDate, fmtTime, type Lang } from '../i18n.ts'
-import { materialize } from '../engine/occurrences.ts'
+import { materialize, rebuildTask } from '../engine/occurrences.ts'
 import { actOnOccurrence } from '../engine/reminders.ts'
 import { createTask } from '../routes/data.ts'
+import { demoText, localizeDemoData } from '../seed/demo.ts'
+import { broadcastChange } from '../realtime.ts'
 
-export type ToolCtx = { personId: string; tz: string; lang: Lang; ui: any[]; used: string[] }
+export type ToolCtx = { personId: string; tz: string; lang: Lang; ui: any[]; used: string[]; demo?: boolean }
 
 const RELATION_WORDS: Record<string, string[]> = {
   daughter: ['дочь', 'дочка', 'дочер', 'доченьк', 'daughter', 'қыз', 'қызым'],
@@ -36,14 +38,17 @@ export const norm = (s: string) =>
     .join('')
     .replace(/[^a-z0-9 ]/g, '')
 
-export function findFamily(personId: string, query: string) {
+export function findFamily(personId: string, query: string, demoLang?: Lang) {
   const members = all<any>('SELECT * FROM family_members WHERE person_id = ? ORDER BY sort', personId)
   const q = query.toLowerCase()
   const qn = norm(query)
   const byName = members.filter((m) => {
     const n = norm(m.name)
-    const first = n.split(' ')[0]
-    return qn.split(' ').some((w) => w.length >= 3 && (first.startsWith(w.slice(0, Math.max(3, w.length - 2))) || w.startsWith(first)))
+    const aliases = [n, ...(demoLang ? [norm(demoText(m.name, demoLang))] : [])]
+    return aliases.some((alias) => {
+      const first = alias.split(' ')[0]
+      return qn.split(' ').some((w) => w.length >= 3 && (first.startsWith(w.slice(0, Math.max(3, w.length - 2))) || w.startsWith(first)))
+    })
   })
   if (byName.length) return byName
   // Longest matching relation word wins ("grandson" must not also match "son").
@@ -117,6 +122,24 @@ const dateArg = (ctx: ToolCtx, d?: string) => {
   return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : today
 }
 
+const REMINDER_TIME = {
+  in_minutes: { type: 'number', description: 'How many minutes from now' },
+  time: { type: 'string', description: 'Local time in HH:MM' },
+  date: { type: 'string', description: '"today", "tomorrow", or a future local date YYYY-MM-DD. Only used with time.' },
+} as const
+
+function reminderTime(ctx: ToolCtx, args: any, currentTime: number) {
+  const minutes = Number(args?.in_minutes)
+  if (Number.isFinite(minutes) && minutes > 0) {
+    return Math.ceil((currentTime + Math.min(1440, Math.max(1, minutes)) * 60000) / 60000) * 60000
+  }
+  if (!/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(args?.time || '')) return null
+  const date = dateArg(ctx, args.date)
+  const time = args.time.padStart(5, '0')
+  const requested = zonedToUtc(date, time, ctx.tz)
+  return requested <= currentTime && !args.date ? zonedToUtc(addDays(date, 1), time, ctx.tz) : requested
+}
+
 export const TOOL_DEFS = [
   { name: 'get_current_datetime', description: 'Current local date, weekday, time and part of day for the user.', parameters: { type: 'object', properties: {} } },
   {
@@ -166,11 +189,19 @@ export const TOOL_DEFS = [
       type: 'object',
       properties: {
         title: { type: 'string' },
-        in_minutes: { type: 'number' },
-        time: { type: 'string' },
+        ...REMINDER_TIME,
         category: { type: 'string', enum: ['walk', 'meal', 'water', 'rest', 'chores', 'personal', 'meeting'] },
       },
       required: ['title'],
+    },
+  },
+  {
+    name: 'reschedule_personal_reminder',
+    description: 'Move one of the user’s own future, one-time reminders. Use an occurrence_id from get_schedule and the new time. Does not change family or medical reminders.',
+    parameters: {
+      type: 'object',
+      properties: { occurrence_id: { type: 'string' }, ...REMINDER_TIME },
+      required: ['occurrence_id'],
     },
   },
   {
@@ -187,6 +218,12 @@ export const TOOL_DEFS = [
 
 export async function runTool(name: string, args: any, ctx: ToolCtx): Promise<any> {
   ctx.used.push(name)
+  const value = await executeTool(name, args, ctx)
+  return ctx.demo ? localizeDemoData(value, ctx.lang) : value
+}
+
+async function executeTool(name: string, args: any, ctx: ToolCtx): Promise<any> {
+  const demoLang = ctx.demo ? ctx.lang : undefined
   const t = now()
   switch (name) {
     case 'get_current_datetime': {
@@ -220,7 +257,7 @@ export async function runTool(name: string, args: any, ctx: ToolCtx): Promise<an
       const days = Math.min(30, Math.max(1, Number(args?.days) || 7))
       let ev = eventsBetween(ctx, t - 60 * 60 * 1000, t + days * 86400e3)
       if (args?.member) {
-        const ids = findFamily(ctx.personId, String(args.member)).map((m) => m.id)
+        const ids = findFamily(ctx.personId, String(args.member), demoLang).map((m) => m.id)
         ev = ev.filter((e) => e.with && ids.includes(e.with.member_id))
       }
       const first = ev.find((e) => e.with)
@@ -228,7 +265,7 @@ export async function runTool(name: string, args: any, ctx: ToolCtx): Promise<an
       return { events: ev, note: ev.length ? undefined : 'No visits or appointments are saved for this period.' }
     }
     case 'get_family_member': {
-      const found = findFamily(ctx.personId, String(args?.query || ''))
+      const found = findFamily(ctx.personId, String(args?.query || ''), demoLang)
       if (!found.length) return { found: false, note: 'No saved information about this person.' }
       if (found.length === 1) ctx.ui.push({ type: 'show_member', memberId: found[0].id })
       return { found: true, people: found.slice(0, 3).map((m) => memberFacts(m, ctx)) }
@@ -251,7 +288,9 @@ export async function runTool(name: string, args: any, ctx: ToolCtx): Promise<an
       const scored = ms
         .map((m) => {
           const names = j<string[]>(m.participants, []).map((pid) => fam.find((f) => f.id === pid)?.name || '').join(' ')
-          const hay = norm(`${m.title} ${m.description || ''} ${m.date_label || ''} ${names}`)
+          const memoryText = [m.title, m.description, m.date_label].filter(Boolean)
+          const labels = ctx.demo ? localizeDemoData(memoryText, ctx.lang) : memoryText
+          const hay = norm(`${labels.join(' ')} ${names}`)
           const score = words.reduce((s, w) => s + (hay.includes(w.slice(0, Math.max(3, w.length - 2))) ? 1 : 0), 0)
           return { m, names, score }
         })
@@ -291,33 +330,54 @@ export async function runTool(name: string, args: any, ctx: ToolCtx): Promise<an
       }
     }
     case 'create_personal_reminder': {
-      const title = String(args?.title || '').slice(0, 80)
+      const title = String(args?.title || '').trim().slice(0, 80)
       if (!title) return { ok: false, error: 'title required' }
-      if (/таблет|лекарств|pill|medic|дәрі|tablet/i.test(title)) return { ok: false, error: 'Medication reminders can only be set by family. Suggest contacting family.' }
-      let ts: number
-      if (args?.in_minutes) ts = t + Math.min(24 * 60, Math.max(1, Number(args.in_minutes))) * 60000
-      else if (/^\d{1,2}:\d{2}$/.test(args?.time || '')) {
-        ts = zonedToUtc(localDate(t, ctx.tz), args.time.padStart(5, '0'), ctx.tz)
-        if (ts < t) ts += 86400e3
-      } else return { ok: false, error: 'need in_minutes or time' }
+      const previous = ctx.ui.find((item) => item.type === 'reminder_created')
+      if (previous) return { ok: true, title: previous.title, time: previous.time, date: previous.date }
+      if (args?.category === 'medication' || /таблет|лекарств|pill|medic|дәрі|tablet/i.test(title)) return { ok: false, error: 'Medication reminders can only be set by family. Suggest contacting family.' }
+      const ts = reminderTime(ctx, args, t)
+      if (!ts || ts <= t) return { ok: false, error: 'Ask for a valid future time.' }
+      const date = localDate(ts, ctx.tz)
+      const time = fmtTime(ts, ctx.tz, ctx.lang)
       const task = createTask(ctx.personId, ctx.personId, {
         title,
         category: args?.category || 'personal',
         time: localTime(ts, ctx.tz),
-        startDate: localDate(ts, ctx.tz),
+        startDate: date,
         recurrence: 'none',
-        description: 'Created by voice assistant',
       })
-      ctx.ui.push({ type: 'reminder_created', taskId: task.id })
-      return { ok: true, title, time: fmtTime(ts, ctx.tz, ctx.lang) }
+      ctx.ui.push({ type: 'reminder_created', taskId: task.id, title, time, date })
+      return { ok: true, title, time, date }
+    }
+    case 'reschedule_personal_reminder': {
+      const ts = reminderTime(ctx, args, t)
+      if (!ts || ts <= t) return { ok: false, error: 'Ask for a valid future time.' }
+      const date = localDate(ts, ctx.tz)
+      const time = fmtTime(ts, ctx.tz, ctx.lang)
+      const moved = tx(() => {
+        const task = one<{ id: string; title: string }>(`
+          SELECT t.id, t.title FROM tasks t JOIN task_occurrences o ON o.task_id = t.id
+          WHERE o.id = ? AND o.status = 'scheduled' AND t.active = 1 AND t.recurrence = 'none'
+            AND t.person_id = ? AND t.created_by = ? AND t.category != 'medication'
+        `, args?.occurrence_id, ctx.personId, ctx.personId)
+        if (!task) return null
+        run('UPDATE tasks SET time = ?, start_date = ?, updated_at = ? WHERE id = ?', localTime(ts, ctx.tz), date, t, task.id)
+        rebuildTask(task.id, ctx.tz)
+        return task
+      })
+      if (!moved) return { ok: false, error: 'Only future personal reminders created by the user can be moved.' }
+      logActivity(ctx.personId, ctx.personId, 'task_updated', { taskId: moved.id, title: moved.title, source: 'assistant' })
+      broadcastChange(ctx.personId, ['today', 'calendar', 'tasks', 'activity'])
+      ctx.ui.push({ type: 'reminder_updated', taskId: moved.id, title: moved.title, time, date })
+      return { ok: true, title: moved.title, time, date }
     }
     case 'request_caregiver_contact': {
-      const ms = args?.member ? findFamily(ctx.personId, String(args.member)) : all<any>('SELECT * FROM family_members WHERE person_id = ? AND phone IS NOT NULL ORDER BY sort LIMIT 3', ctx.personId)
+      const ms = args?.member ? findFamily(ctx.personId, String(args.member), demoLang) : all<any>('SELECT * FROM family_members WHERE person_id = ? AND phone IS NOT NULL ORDER BY sort LIMIT 3', ctx.personId)
       ctx.ui.push({ type: 'contact', reason: args?.reason || 'call', memberIds: ms.map((m) => m.id) })
       return { shown: 'Contact buttons are on screen (call / ask to call back / send help request). The user chooses.', people: ms.map((m) => ({ name: m.name, relation: m.relation, has_phone: !!m.phone })) }
     }
     case 'show_family_photo': {
-      const found = findFamily(ctx.personId, String(args?.query || ''))
+      const found = findFamily(ctx.personId, String(args?.query || ''), demoLang)
       if (!found.length) return { ok: false, note: 'No saved person matches.' }
       ctx.ui.push({ type: 'show_member', memberId: found[0].id, photo: true })
       return { ok: true, shown: found[0].name, relation: found[0].relation, has_photo: !!found[0].photo }

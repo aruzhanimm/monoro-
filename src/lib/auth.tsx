@@ -87,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updateMe: async (patch) => {
         const r = await api<{ user: User }>('/auth/me', { method: 'PATCH', body: patch })
         adopt(r.user)
+        if (patch.language !== undefined) qc.invalidateQueries()
         return r.user
       },
     }),

@@ -17,6 +17,7 @@ const { tick } = await import('../server/engine/reminders.ts')
 const { db } = await import('../server/db.ts')
 const { upgradeDemoPhotos } = await import('../server/seed/demo.ts')
 const { config } = await import('../server/config.ts')
+const { runTool } = await import('../server/ai/tools.ts')
 
 let server: Server
 let base = ''
@@ -307,7 +308,7 @@ test('Gemini sends the submitted image and can only look up saved information on
   const status = await call('/assistant/status', { token })
   assert.equal(status.json.provider, 'gemini')
   assert.equal(status.json.ai, true)
-  assert.equal(status.json.stt, false)
+  assert.equal(status.json.stt, true)
   const result = await call('/assistant/ask', { token, body: { image, text: 'What hobbies are in my profile?' } })
   assert.equal(result.status, 200)
   assert.equal(result.json.engine, 'gemini')
@@ -319,4 +320,75 @@ test('Gemini sends the submitted image and can only look up saved information on
   assert.ok(profile.hobbies.includes('Knitting'))
   assert.equal(reminder.error, 'Tool unavailable for this request')
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE title = 'Injected'").get() as { n: number }).n, 0)
+})
+
+test('demo language changes translate saved household text without resetting accounts or changing the other role', async () => {
+  const person = await call('/demo/start', { body: { role: 'person', lang: 'ru' } })
+  const caregiver = await call('/demo/start', { body: { role: 'caregiver', lang: 'en' } })
+  const token = person.json.token
+  const russian = await call('/family', { token })
+  assert.equal(russian.json.members[0].name, 'Айгуль')
+  await call('/auth/me', { token, method: 'PATCH', body: { language: 'kk' } })
+  const kazakh = await call('/family', { token })
+  assert.equal(kazakh.json.members[0].id, russian.json.members[0].id)
+  assert.equal(kazakh.json.members[0].name, 'Айгүл')
+  assert.match(kazakh.json.members[0].voiceNote, /жақында|Жақында/)
+  assert.ok((await call('/tasks', { token })).json.tasks.some((task: any) => task.title === 'Таңғы ас'))
+  assert.ok((await call('/routines', { token })).json.routines.some((routine: any) => routine.title === 'Серуенге дайындаламыз'))
+  assert.equal((await call('/family', { token: caregiver.json.token })).json.members[0].name, 'Aigul')
+})
+
+test('demo reminder preview sends a real pictured occurrence and notification to the person', async () => {
+  const person = await call('/demo/start', { body: { role: 'person', lang: 'ru' } })
+  const caregiver = await call('/demo/start', { body: { role: 'caregiver' } })
+  const preview = await call('/demo/reminder-preview', { token: caregiver.json.token })
+  assert.equal(preview.status, 200)
+  assert.deepEqual(preview.json.actions.map((action: { action: string }) => action.action), ['done', 'snooze', 'help'])
+  assert.equal(preview.json.image, '/assets/demo-family/lake.webp')
+  const sent = await call('/demo/reminder-preview', { token: caregiver.json.token, body: {} })
+  assert.equal(sent.status, 200)
+  assert.equal(sent.json.inApp, true)
+  const occurrence = await call(`/occurrences/${sent.json.occurrenceId}`, { token: person.json.token })
+  assert.equal(occurrence.json.occurrence.status, 'pending')
+  assert.equal(occurrence.json.occurrence.task.photo, preview.json.image)
+  const notifications = await call('/notifications', { token: person.json.token })
+  assert.ok(notifications.json.notifications.some((n: any) => n.data.occurrenceId === sent.json.occurrenceId && n.body === preview.json.body))
+})
+
+test('family can exchange recorded notes and the recipient can seek in the audio', async () => {
+  const person = await call('/demo/start', { body: { role: 'person', lang: 'ru' } })
+  const caregiver = await call('/demo/start', { body: { role: 'caregiver' } })
+  const bytes = Buffer.from('RIFF sample WAV')
+  const copy = `data:audio/wav;base64,${bytes.toString('base64')}`
+  const upload = await call('/files', { token: caregiver.json.token, body: { dataUrl: copy } })
+  assert.equal(upload.status, 200)
+  assert.equal((await call('/notes', { token: caregiver.json.token, body: { voiceFile: upload.json.id } })).status, 200)
+  const notes = await call('/notes', { token: person.json.token })
+  const clip = notes.json.notes.find((note: any) => note.audioUrl)
+  assert.ok(clip)
+  const audio = await fetch(base.replace(/\/api$/, '') + clip.audioUrl, { headers: { Range: 'bytes=0-3' } })
+  assert.equal(audio.status, 206)
+  assert.equal(await audio.text(), 'RIFF')
+  assert.equal((await call('/notes', { token: person.json.token, body: { voiceFile: upload.json.id } })).status, 404)
+  const reply = await call('/files', { token: person.json.token, body: { dataUrl: copy } })
+  assert.equal((await call('/notes', { token: person.json.token, body: { voiceFile: reply.json.id } })).status, 200)
+  const inbox = await call('/notifications', { token: caregiver.json.token })
+  assert.ok(inbox.json.notifications.some((n: any) => n.type === 'family_note' && n.data.audioUrl?.includes(reply.json.id)))
+})
+
+test('assistant saves a reminder and can move only the user’s own scheduled reminder', async () => {
+  const { json } = await call('/demo/start', { body: { role: 'person', lang: 'en' } })
+  const ctx = { personId: json.user.id, tz: json.user.timezone, lang: 'en' as const, ui: [] as any[], used: [] }
+  await runTool('create_personal_reminder', { title: 'Water the roses', in_minutes: 15 }, ctx)
+  const card = ctx.ui[0]
+  assert.equal(card.type, 'reminder_created')
+  const row = db.prepare('SELECT id, scheduled_at FROM task_occurrences WHERE task_id = ?').get(card.taskId) as { id: string; scheduled_at: number }
+  const moved = await runTool('reschedule_personal_reminder', { occurrence_id: row.id, in_minutes: 30 }, ctx)
+  assert.equal(moved.ok, true)
+  assert.equal(ctx.ui[1].type, 'reminder_updated')
+  const later = db.prepare('SELECT scheduled_at FROM task_occurrences WHERE task_id = ?').get(card.taskId) as { scheduled_at: number }
+  assert.ok(later.scheduled_at > row.scheduled_at)
+  const other = db.prepare('SELECT id FROM task_occurrences WHERE task_id = (SELECT id FROM tasks WHERE person_id = ? AND created_by != ? LIMIT 1) LIMIT 1')
+    .get(ctx.personId, ctx.personId) as { id: string }
+  assert.equal((await runTool('reschedule_personal_reminder', { occurrence_id: other.id, in_minutes: 20 }, ctx)).ok, false)
 })

@@ -79,7 +79,7 @@ SAFETY:
 - Never give step-by-step instructions for dangerous tasks (gas stove, electricity, medicines, sharp tools). Suggest doing it together with family.
 - Don't comment on memory decline or dementia progression.
 
-TOOLS: use them to look things up and to show things on screen (photos, buttons). To mark an activity done, use request_task_confirmation so the user taps the button themselves.${
+TOOLS: use them to look things up and to show things on screen (photos, buttons). To mark an activity done, use request_task_confirmation so the user taps the button themselves. For a clear request to set a non-medical reminder with a time, call create_personal_reminder. To move a reminder, first find the existing occurrence with get_schedule and call reschedule_personal_reminder. Ask when if the time is missing. Confirm a change only after the tool succeeds, using the date and time it returns.${
     vision
       ? `
 
@@ -101,11 +101,11 @@ function session(userId: string, sessionId: string | undefined, lang: Lang) {
 
 export async function ask(input: { personId: string; text: string; image?: string; sessionId?: string; lang?: string; source?: string }): Promise<AssistantResult> {
   const t0 = Date.now()
-  const user = one<any>('SELECT language, timezone FROM users WHERE id = ?', input.personId)
+  const user = one<any>('SELECT language, timezone, is_demo FROM users WHERE id = ?', input.personId)
   const baseLang = asLang(input.lang || user.language)
   const lang = detectLang(input.text, baseLang)
   const sid = session(input.personId, input.sessionId, lang)
-  const ctx: ToolCtx = { personId: input.personId, tz: user.timezone, lang, ui: [], used: [] }
+  const ctx: ToolCtx = { personId: input.personId, tz: user.timezone, lang, ui: [], used: [], demo: !!user.is_demo }
   const risk = classifyRisk(input.text)
   const provider = assistantProvider()
   let reply = ''

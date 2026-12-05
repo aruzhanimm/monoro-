@@ -1,11 +1,11 @@
 import { Router } from 'express'
-import { one, all, run, now } from '../db.ts'
+import { one, all, run, now, j } from '../db.ts'
 import { HttpError, issueSession, requireAuth, rateLimit } from '../auth.ts'
 import { resolvePerson } from '../access.ts'
 import { config } from '../config.ts'
-import { seedDemo, demoIds, DEMO } from '../seed/demo.ts'
+import { seedDemo, demoIds, DEMO, DEMO_REMINDER } from '../seed/demo.ts'
 import { asLang } from '../i18n.ts'
-import { tick } from '../engine/reminders.ts'
+import { tick, reminderNotification } from '../engine/reminders.ts'
 import { createTask } from './data.ts'
 import { localDate, localTime } from '../time.ts'
 import { publicUser } from './auth.ts'
@@ -22,6 +22,7 @@ demoRouter.post('/start', (req, res) => {
   let ids = demoIds()
   if (!ids || req.body?.reset) ids = seedDemo(asLang(req.body?.lang), String(req.body?.timezone || 'Asia/Almaty'))
   const uid = role === 'person' ? ids.personId : ids.caregiverId
+  if (req.body?.lang) run('UPDATE users SET language = ? WHERE id = ? AND is_demo = 1', asLang(req.body.lang), uid)
   const u = one<any>('SELECT token_version FROM users WHERE id = ?', uid)
   if (ids) broadcastChange(ids.personId, ['today', 'calendar', 'family', 'memories', 'prefs', 'activity', 'smarthome', 'notifications', 'person'])
   res.json({ token: issueSession(uid, u.token_version), user: publicUser(uid) })
@@ -29,6 +30,44 @@ demoRouter.post('/start', (req, res) => {
 
 function demoOnly(req: any) {
   if (!req.user?.is_demo) throw new HttpError(403, 'demo_only')
+}
+
+demoRouter.get('/reminder-preview', requireAuth, (req, res) => {
+  demoOnly(req)
+  const personId = resolvePerson(req, 'schedule')
+  const p = demoRecipient(personId)
+  res.json(reminderNotification(p, reminderExample(p.language), 1))
+})
+
+demoRouter.post('/reminder-preview', requireAuth, async (req, res) => {
+  demoOnly(req)
+  const personId = resolvePerson(req, 'schedule')
+  const p = demoRecipient(personId)
+  rateLimit(`demo-reminder:${req.user!.id}`, 10, 5 * 60_000)
+  const at = now()
+  const task = createTask(personId, req.user!.id, {
+    ...reminderExample(p.language), time: localTime(at, p.timezone), startDate: localDate(at, p.timezone),
+    recurrence: 'none', escalate: false,
+  })
+  const occurrence = one<{ id: string }>('SELECT id FROM task_occurrences WHERE task_id = ? AND local_date = ?', task.id, localDate(at, p.timezone))
+  if (!occurrence) throw new HttpError(500, 'server_error')
+  await tick(at)
+  const delivery = one<{ detail: string }>("SELECT detail FROM reminders WHERE ref_id = ? AND ref_type = 'occ' AND attempt_no = 1", occurrence.id)
+  res.json({ occurrenceId: occurrence.id, inApp: !!delivery, push: j<{ pushOk: number }>(delivery?.detail, { pushOk: 0 }).pushOk })
+})
+
+function demoRecipient(personId: string) {
+  const person = one<{ id: string; name: string; language: string; timezone: string; is_demo: number; preferred_address: string | null }>(
+    'SELECT u.id, u.name, u.language, u.timezone, u.is_demo, p.preferred_address FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = ? AND u.is_demo = 1',
+    personId,
+  )
+  if (!person) throw new HttpError(403, 'demo_only')
+  return person
+}
+
+function reminderExample(language: string) {
+  const lang = asLang(language)
+  return { title: DEMO_REMINDER.title[lang], description: DEMO_REMINDER.description[lang], category: 'personal', photo: DEMO_REMINDER.photo }
 }
 
 /** Demo helper: a one-off activity that fires in N seconds (instead of waiting for real time). */

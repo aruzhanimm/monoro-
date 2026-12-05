@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ListChecks, Moon, Sun, Footprints, CalendarX } from 'lucide-react'
 import { useT } from '../../i18n'
+import { useAuth } from '../../lib/auth'
 import { useToday, useRoutines } from '../../lib/hooks'
 import { addDaysYmd, ymd } from '../../lib/format'
 import { Segmented, Skeleton, ErrorState, Empty, Card, IconBubble } from '../../components/ui'
@@ -10,8 +11,13 @@ import { TaskCard, VisitCard, PageHeader } from './parts'
 export function Day() {
   const { t } = useT()
   const nav = useNavigate()
+  const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
   const [which, setWhich] = useState<'today' | 'tomorrow'>('today')
-  const date = which === 'today' ? undefined : addDaysYmd(ymd(Date.now()), 1)
+  const today = ymd(Date.now(), user?.timezone)
+  const tomorrow = addDaysYmd(today, 1)
+  const explicit = params.get('date')
+  const date = explicit && /^\d{4}-\d{2}-\d{2}$/.test(explicit) ? explicit : which === 'tomorrow' ? tomorrow : undefined
   const q = useToday(date)
   const routines = useRoutines()
   const d = q.data
@@ -20,8 +26,8 @@ export function Day() {
       <PageHeader title={t('day.title')} />
       <Segmented
         size="lg"
-        value={which}
-        onChange={setWhich}
+        value={date === tomorrow ? 'tomorrow' : 'today'}
+        onChange={(value) => { setWhich(value); setParams({}, { replace: true }) }}
         options={[
           { value: 'today', label: t('common.today') },
           { value: 'tomorrow', label: t('common.tomorrow') },

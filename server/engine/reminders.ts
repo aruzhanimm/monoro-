@@ -4,10 +4,11 @@ import { getPrefs } from '../prefs.ts'
 import { notify } from '../push.ts'
 import { broadcastChange } from '../realtime.ts'
 import { caregiversWithPerm } from '../access.ts'
-import { issueActionToken, HttpError } from '../auth.ts'
+import { issueActionToken, HttpError, signedFileUrl } from '../auth.ts'
 import { asLang, st, fmtTime, relPhrase, type Lang } from '../i18n.ts'
 import { isInQuietHours, localDate, zonedToUtc } from '../time.ts'
 import { materialize } from './occurrences.ts'
+import { demoText } from '../seed/demo.ts'
 
 type PersonRow = { id: string; name: string; language: string; timezone: string; is_demo: number; preferred_address: string | null }
 type OccRow = {
@@ -21,6 +22,7 @@ type OccRow = {
   next_attempt_at: number
   title: string
   category: string
+  photo?: string | null
   repeat_interval_min: number | null
   max_repeats: number | null
   escalate: number
@@ -48,12 +50,14 @@ export function reminderSettings(p: PersonRow, occ: Pick<OccRow, 'repeat_interva
   return { interval, maxRepeats, snoozeMin, prefs }
 }
 
-async function sendPersonReminder(p: PersonRow, occ: OccRow, attempt: number) {
+export function reminderNotification(p: PersonRow, task: Pick<OccRow, 'title' | 'category' | 'photo'>, attempt: number) {
   const lang = asLang(p.language)
   const prefs = getPrefs(p.id)
   const address = p.preferred_address || p.name
-  const isMed = occ.category === 'medication'
-  const base = attempt === 1 ? st(lang, 'reminder_body', { address, title: occ.title }) : st(lang, 'reminder_repeat', { title: occ.title })
+  const name = p.is_demo ? demoText(address, lang) : address
+  const taskTitle = p.is_demo ? demoText(task.title, lang) : task.title
+  const isMed = task.category === 'medication'
+  const base = attempt === 1 ? st(lang, 'reminder_body', { address: name, title: taskTitle }) : st(lang, 'reminder_repeat', { title: taskTitle })
   const body = isMed ? `${base} ${st(lang, 'med_note')}` : base
   const title = (p.is_demo ? st(lang, 'demo_prefix') : '') + st(lang, 'reminder_title')
   const labels: Record<Lang, [string, string, string]> = {
@@ -62,12 +66,26 @@ async function sendPersonReminder(p: PersonRow, occ: OccRow, attempt: number) {
     kk: ['Орындалды', 'Кейінірек', 'Көмек керек'],
   }
   const [lDone, lLater, lHelp] = labels[lang]
+  return {
+    title: prefs.privateNotifications ? 'Memoro' : title,
+    body: prefs.privateNotifications ? (lang === 'en' ? 'You have a reminder' : lang === 'kk' ? 'Сізге еске салу бар' : 'У вас напоминание') : body,
+    image: prefs.privateNotifications ? null : signedFileUrl(task.photo),
+    actions: [
+      { action: 'done', title: lDone },
+      { action: 'snooze', title: lLater },
+      { action: 'help', title: lHelp },
+    ],
+  }
+}
+
+async function sendPersonReminder(p: PersonRow, occ: OccRow, attempt: number) {
+  const { title, body, image, actions } = reminderNotification(p, occ, attempt)
   return notify({
     userId: p.id,
     personId: p.id,
     type: 'reminder',
-    title: prefs.privateNotifications ? 'Memoro' : title,
-    body: prefs.privateNotifications ? (lang === 'en' ? 'You have a reminder' : lang === 'kk' ? 'Сізге еске салу бар' : 'У вас напоминание') : body,
+    title,
+    body,
     url: `/p/reminder/${occ.id}`,
     data: { occurrenceId: occ.id, attempt },
     ref: { type: 'occ', id: occ.id, attempt },
@@ -77,11 +95,8 @@ async function sendPersonReminder(p: PersonRow, occ: OccRow, attempt: number) {
       requireInteraction: true,
       occurrenceId: occ.id,
       actionToken: issueActionToken(p.id, occ.id),
-      actions: [
-        { action: 'done', title: lDone },
-        { action: 'snooze', title: lLater },
-        { action: 'help', title: lHelp },
-      ],
+      actions,
+      ...(image ? { image: new URL(image, config.publicUrl).href } : {}),
     },
   })
 }
@@ -97,7 +112,7 @@ async function escalate(p: PersonRow, occ: OccRow) {
       personId: p.id,
       type: 'escalation',
       title: (p.is_demo ? st(lang, 'demo_prefix') : '') + st(lang, 'escalate_title', { name: p.name }),
-      body: st(lang, 'escalate_body', { title: occ.title, time: fmtTime(occ.scheduled_at, p.timezone, lang), n: occ.attempts }),
+      body: st(lang, 'escalate_body', { title: p.is_demo ? demoText(occ.title, lang) : occ.title, time: fmtTime(occ.scheduled_at, p.timezone, lang), n: occ.attempts }),
       url: `/c/overview?occ=${occ.id}`,
       data: { occurrenceId: occ.id },
       ref: { type: 'esc', id: occ.id, attempt: occ.attempts },
@@ -114,7 +129,7 @@ export async function tick(at = now()) {
   for (const p of people) materialize(p.id, p.timezone, 2, at)
 
   const due = all<OccRow>(
-    `SELECT o.*, t.title, t.category, t.repeat_interval_min, t.max_repeats, t.escalate
+    `SELECT o.*, t.title, t.category, t.photo, t.repeat_interval_min, t.max_repeats, t.escalate
        FROM task_occurrences o JOIN tasks t ON t.id = o.task_id
       WHERE o.status IN ('scheduled','pending','snoozed') AND o.next_attempt_at <= ? AND t.active = 1
       ORDER BY o.next_attempt_at LIMIT 200`,
@@ -235,7 +250,7 @@ export type OccAction = 'done' | 'snooze' | 'help' | 'caregiver_confirm' | 'remi
 
 export async function actOnOccurrence(occId: string, actorId: string, action: OccAction, source: string, opts: { time?: string; note?: string } = {}) {
   const occ = one<OccRow & { person_id: string }>(
-    `SELECT o.*, t.title, t.category, t.repeat_interval_min, t.max_repeats, t.escalate
+    `SELECT o.*, t.title, t.category, t.photo, t.repeat_interval_min, t.max_repeats, t.escalate
        FROM task_occurrences o JOIN tasks t ON t.id = o.task_id WHERE o.id = ?`,
     occId,
   )

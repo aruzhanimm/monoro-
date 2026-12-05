@@ -7,6 +7,7 @@ import { useFamily } from '../../lib/hooks'
 import { fmtTime, ymd, addDaysYmd, whoPhrase, fmtDayMonth, fmtWeekday } from '../../lib/format'
 import { Button, Card, CATEGORY, IconBubble, StatusPill, Sheet, Field, Segmented, Toggle, Confirm, Skeleton, useToast, cx } from '../../components/ui'
 import { Avatar } from '../../components/People'
+import { PhotoInput } from '../../components/MediaInput'
 import { H2 } from './Overview'
 import type { Task, Ev } from '../../lib/types'
 
@@ -103,18 +104,29 @@ export function CalendarPage() {
 }
 
 export function TaskForm({ open, onClose, task, defaultDate }: { open: boolean; onClose: () => void; task?: Task | null; defaultDate?: string }) {
-  const { t } = useT()
+  const { t, lang } = useT()
   const qc = useQueryClient()
   const toast = useToast()
   const routines = useQuery({ queryKey: ['routines'], queryFn: () => api('/routines'), enabled: open })
   const blank = { title: '', description: '', category: 'personal', priority: 'normal', time: '', startDate: defaultDate || ymd(Date.now()), recurrence: 'daily', weekdays: [] as number[], voiceReminder: true, escalate: true, repeatIntervalMin: null as number | null, maxRepeats: null as number | null, routineId: null as string | null }
   const [f, setF] = useState(blank)
+  const [photo, setPhoto] = useState<string | null | undefined>()
+  const [preview, setPreview] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
   const [del, setDel] = useState(false)
   useEffect(() => {
-    if (open) setF(task ? { ...blank, ...task, description: task.description || '' } : { ...blank, startDate: defaultDate || ymd(Date.now()) })
+    if (open) {
+      setF(task ? { ...blank, ...task, description: task.description || '' } : { ...blank, startDate: defaultDate || ymd(Date.now()) })
+      setPhoto(undefined)
+      setPreview(task?.photo || null)
+      setUploading(false)
+    }
   }, [open, task?.id])
   const save = useMutation({
-    mutationFn: () => (task ? api(`/tasks/${task.id}`, { method: 'PATCH', body: f }) : api('/tasks', { body: f })),
+    mutationFn: () => {
+      const body = { ...f, photo }
+      return task ? api(`/tasks/${task.id}`, { method: 'PATCH', body }) : api('/tasks', { body })
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['calendar'] })
       qc.invalidateQueries({ queryKey: ['today'] })
@@ -141,6 +153,10 @@ export function TaskForm({ open, onClose, task, defaultDate }: { open: boolean; 
         <Field label={t('task.description')}>
           <input className="field" value={f.description} onChange={(e) => up('description', e.target.value)} />
         </Field>
+        <div className="flex flex-col gap-2">
+          <div className="text-sm font-bold text-ink-2">{t('interaction.addPhoto')}</div>
+          <PhotoInput value={preview} onBusy={setUploading} onChange={(id, url) => { setPhoto(id); setPreview(url) }} onRemove={() => { setPhoto(null); setPreview(null) }} />
+        </div>
         <div>
           <div className="text-sm font-bold text-ink-2 mb-1.5">{t('task.category')}</div>
           <div className="grid grid-cols-3 gap-2">
@@ -172,7 +188,7 @@ export function TaskForm({ open, onClose, task, defaultDate }: { open: boolean; 
           <div className="flex gap-1.5">
             {WD.map((d) => (
               <button key={d} onClick={() => up('weekdays', f.weekdays.includes(d) ? f.weekdays.filter((x) => x !== d) : [...f.weekdays, d])} className={cx('flex-1 h-11 rounded-xl font-bold text-sm', f.weekdays.includes(d) ? 'bg-primary text-primary-ink' : 'bg-bg-2')}>
-                {new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date(2024, 0, 7 + d))}
+                {new Intl.DateTimeFormat(lang === 'kk' ? 'kk-KZ' : lang, { weekday: 'short' }).format(new Date(2024, 0, 7 + d))}
               </button>
             ))}
           </div>
@@ -202,7 +218,7 @@ export function TaskForm({ open, onClose, task, defaultDate }: { open: boolean; 
         </div>
         <div className="flex gap-2">
           {task && <Button variant="outline" icon={Trash2} onClick={() => setDel(true)} className="text-rose">{t('common.delete')}</Button>}
-          <Button full size="lg" loading={save.isPending} disabled={!f.title || !f.time} onClick={() => save.mutate()}>{t('common.save')}</Button>
+          <Button full size="lg" loading={save.isPending} disabled={!f.title || !f.time || uploading} onClick={() => save.mutate()}>{t('common.save')}</Button>
         </div>
       </div>
       <Confirm open={del} danger title={t('common.delete')} body={t('task.deleteConfirm')} confirmLabel={t('common.delete')} onClose={() => setDel(false)} onConfirm={() => remove.mutate()} />

@@ -1,3 +1,6 @@
+import { DemoReminder } from '../../components/DemoReminder'
+import { FamilyNoteForm } from '../../components/FamilyNoteForm'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { Settings2, ListChecks, Footprints, Sun, Moon, ChevronRight, Volume2, Mail } from 'lucide-react'
@@ -5,7 +8,7 @@ import { useT } from '../../i18n'
 import { useAuth } from '../../lib/auth'
 import { useToday, useFamily, useNotes, useRoutines } from '../../lib/hooks'
 import { fmtTime, fmtWeekday, partOfDay, whoPhrase } from '../../lib/format'
-import { Card, Skeleton, ErrorState, IconBubble, cx } from '../../components/ui'
+import { Button, Card, Skeleton, ErrorState, IconBubble, cx } from '../../components/ui'
 import { Avatar } from '../../components/People'
 import { DayClock, HelperBubble, VisitCard, TaskCard, TalkButton, ContactButton, ListenButton } from './parts'
 import type { Occurrence, Today } from '../../lib/types'
@@ -64,19 +67,26 @@ function FamilyNote({ big }: { big?: boolean }) {
   const { t } = useT()
   const notes = useNotes()
   const n = notes.data?.notes?.[0]
-  if (!n) return null
+  const [reply, setReply] = useState(false)
   return (
+    <>
+    {n && (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-4 bg-lavender-soft/60 relative overflow-hidden">
       <div className="flex items-start gap-3">
         {n.senderPhoto ? <Avatar src={n.senderPhoto} name={n.fromName} size={big ? 64 : 52} ring /> : <IconBubble icon={Mail} tone="lavender" />}
         <div className="flex-1 min-w-0">
           <div className="text-sm font-extrabold text-[#5b49c0] uppercase">{t('home.fromFamily')} · {n.fromName}</div>
-          <p className={cx('font-bold leading-snug mt-1', big ? 'text-xl' : 'text-[1.1rem]')}>“{n.text}”</p>
+          {n.text && <p className={cx('font-bold leading-snug mt-1', big ? 'text-xl' : 'text-[1.1rem]')}>“{n.text}”</p>}
           {n.photo && <img src={n.photo} alt="" className="mt-2 rounded-2xl max-h-56 object-cover w-full" />}
         </div>
       </div>
-      <ListenButton text={`${n.fromName}: ${n.text}`} className="mt-3" />
-    </motion.div>
+      {n.audioUrl
+        ? <audio controls src={n.audioUrl} preload="metadata" aria-label={t('interaction.voiceMessage')} className="mt-3 w-full" />
+        : n.text && <ListenButton text={`${n.fromName}: ${n.text}`} className="mt-3" />}
+    </motion.div>)}
+    <Button variant="soft" icon={Volume2} onClick={() => setReply(true)}>{t('interaction.recordMessage')}</Button>
+    <FamilyNoteForm voiceOnly open={reply} onClose={() => setReply(false)} />
+    </>
   )
 }
 
@@ -97,6 +107,7 @@ function IndependentHome() {
       {today.isLoading ? <Skeleton className="h-28" /> : <HelperBubble text={g.text} size={124} state={g.pod === 'night' ? 'sleeping' : 'greeting'} autoSay />}
       {today.isError && <ErrorState error={today.error} onRetry={() => today.refetch()} />}
       <FamilyNote />
+      {user!.isDemo && <DemoReminder />}
       {visits.map((e) => (
         <VisitCard key={e.id} ev={e} />
       ))}
@@ -160,6 +171,7 @@ function AssistedHome() {
       <DayClock compact />
       {today.isLoading ? <Skeleton className="h-28" /> : <HelperBubble text={g.text} size={120} state="greeting" autoSay />}
       <FamilyNote big />
+      {user!.isDemo && <DemoReminder />}
       <div className="text-base font-extrabold text-muted uppercase tracking-wide -mb-2 px-1">{t('home.oneAction')}</div>
       {today.isLoading ? (
         <Skeleton className="h-56" />
@@ -195,6 +207,7 @@ function SupportedHome() {
       <HelperBubble text={g.text} size={110} state="greeting" autoSay />
       {g.visit && <VisitCard ev={g.visit} big />}
       <FamilyNote big />
+      {user!.isDemo && <DemoReminder />}
       <div className="text-lg font-extrabold px-1">{t('home.yourPeople')}</div>
       <div className="grid grid-cols-2 gap-3">
         {fam.isLoading && [0, 1, 2, 3].map((i) => <Skeleton key={i} className="aspect-[3/4]" />)}

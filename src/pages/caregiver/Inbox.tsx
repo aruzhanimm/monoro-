@@ -71,15 +71,17 @@ export function Inbox() {
           {q.data?.notifications.map((n: any, i: number) => {
             const [Icon, tone] = NI[n.type] || [Bell, 'neutral']
             return (
-              <motion.button key={n.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.02 }} onClick={() => n.data?.url && nav(n.data.url)} className={cx('card p-4 flex items-start gap-3 text-left', !n.readAt && 'bg-primary-soft/40')}>
+              <motion.article key={n.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.02 }} className={cx('card p-4 flex items-start gap-3 text-left', !n.readAt && 'bg-primary-soft/40')}>
                 <IconBubble icon={Icon} tone={tone} size={44} />
                 <div className="flex-1 min-w-0">
                   <div className="font-extrabold">{n.title}</div>
                   {n.body && <div className="text-ink-2 text-[0.95rem]">{n.body}</div>}
+                  {n.data?.audioUrl && <audio src={n.data.audioUrl} controls preload="metadata" className="mt-3 w-full" aria-label={t('interaction.voiceMessage')} />}
                   <div className="text-xs text-muted mt-1">{relTime(n.createdAt, lang)}</div>
+                  {n.data?.url && n.data.url !== '/c/notifications' && <Button size="sm" variant="ghost" onClick={() => nav(n.data.url)}>{t('common.seeAll')}</Button>}
                 </div>
                 {!n.readAt && <span className="w-2.5 h-2.5 rounded-full bg-primary mt-2" />}
-              </motion.button>
+              </motion.article>
             )
           })}
         </div>

@@ -8,6 +8,7 @@ import { config } from '../config.ts'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { all } from '../db.ts'
+import { localizeDemoData } from '../seed/demo.ts'
 
 export const authRouter = Router()
 
@@ -17,7 +18,7 @@ export function publicUser(userId: string) {
   const u = one<any>('SELECT id, email, role, name, phone, photo, relation, language, timezone, is_demo, created_at FROM users WHERE id = ?', userId)
   if (!u) return null
   const p = one<any>('SELECT * FROM user_profiles WHERE user_id = ?', userId)
-  return {
+  const result = {
     ...u,
     photo: signedFileUrl(u.photo),
     isDemo: !!u.is_demo,
@@ -36,6 +37,7 @@ export function publicUser(userId: string) {
       : null,
     prefs: getPrefs(userId),
   }
+  return u.is_demo ? localizeDemoData(result, asLang(u.language)) : result
 }
 
 authRouter.post('/register', (req, res) => {

@@ -1,3 +1,5 @@
+import { DemoReminder } from '../../components/DemoReminder'
+import { FamilyNoteForm } from '../../components/FamilyNoteForm'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -179,7 +181,7 @@ export function Overview() {
 
       <TaskForm open={sheet === 'task'} onClose={() => setSheet(null)} />
       <EventForm open={sheet === 'event'} onClose={() => setSheet(null)} />
-      <NoteForm open={sheet === 'note'} onClose={() => setSheet(null)} />
+      <FamilyNoteForm open={sheet === 'note'} onClose={() => setSheet(null)} />
       <MemberForm open={sheet === 'member'} onClose={() => setSheet(null)} />
     </div>
   )
@@ -314,30 +316,6 @@ function MiniFact({ n, l }: { n: any; l: string }) {
   )
 }
 
-function NoteForm({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t } = useT()
-  const toast = useToast()
-  const [text, setText] = useState('')
-  const m = useMutation({
-    mutationFn: () => api('/notes', { body: { text } }),
-    onSuccess: () => {
-      toast({ title: t('notes.sent'), tone: 'mint' })
-      setText('')
-      onClose()
-    },
-  })
-  return (
-    <Sheet open={open} onClose={onClose} title={t('notes.title')}>
-      <Field label={t('notes.title')} hint={t('notes.hint')}>
-        <textarea className="field min-h-28" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('notes.placeholder')} maxLength={280} />
-      </Field>
-      <Button full size="lg" className="mt-4" icon={Mail} loading={m.isPending} disabled={!text.trim()} onClick={() => m.mutate()}>
-        {t('common.send')}
-      </Button>
-    </Sheet>
-  )
-}
-
 function DemoTools({ open }: { open: Occurrence[] }) {
   const { t, lang } = useT()
   const toast = useToast()
@@ -362,6 +340,7 @@ function DemoTools({ open }: { open: Occurrence[] }) {
       </div>
       <p className="text-sm text-ink-2 mb-3">{t('cg.demoFast')}</p>
       <div className="flex flex-wrap gap-2">
+        <DemoReminder />
         <Button size="sm" icon={Timer} loading={busy === 'quick'} onClick={() => run('quick', () => api('/demo/quick-task', { body: { title: lang === 'en' ? 'Drink a glass of water' : lang === 'kk' ? 'Бір стақан су ішу' : 'Выпить стакан воды', category: 'water', inSeconds: 20 } }), t('task.inSeconds'))}>
           {t('cg.demoQuick')}
         </Button>

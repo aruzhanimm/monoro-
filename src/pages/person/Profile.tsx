@@ -13,7 +13,7 @@ import { Avatar, Companion } from '../../components/People'
 import { Mascot } from '../../components/Mascot'
 import { PushSetup } from '../../components/PushSetup'
 import { ThemePicker, ModeCard } from '../auth/PersonOnboarding'
-import { PageHeader } from './parts'
+import { ListenButton, PageHeader } from './parts'
 import type { Mode, Prefs } from '../../lib/types'
 
 function Section({ icon, title, tone = 'primary', children }: { icon: any; title: string; tone?: any; children: React.ReactNode }) {
@@ -83,6 +83,10 @@ export function Profile() {
 
       <Section icon={Volume2} title={t('profile.voice')} tone="sky">
         <Toggle checked={p.voiceEnabled} onChange={(v) => set({ voiceEnabled: v })} label={t('profile.voiceOn')} />
+        <div className="my-2 flex flex-wrap items-center gap-2">
+          <span className="font-bold">{t('interaction.speechTest')}</span>
+          <ListenButton text={t('interaction.speechSample')} />
+        </div>
         <Field label={t('profile.speed')}>
           <input type="range" min={0.7} max={1.15} step={0.05} value={p.speechRate} onChange={(e) => set({ speechRate: Number(e.target.value) })} className="w-full accent-[var(--primary)] h-10" />
         </Field>

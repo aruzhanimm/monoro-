@@ -1,5 +1,5 @@
-import { Router } from 'express'
-import { writeFileSync, existsSync, createReadStream } from 'node:fs'
+import { Router, type Request } from 'express'
+import { writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { one, all, run, id, now, j, logActivity } from '../db.ts'
 import { HttpError, signedFileUrl, verifyFileSig, verifyActionToken } from '../auth.ts'
@@ -13,9 +13,15 @@ import { asLang, st, fmtTime, fmtDate, relPhrase } from '../i18n.ts'
 import { localDate, addDays, zonedToUtc } from '../time.ts'
 import { config } from '../config.ts'
 import { publicUser } from './auth.ts'
+import { localizeDemoData } from '../seed/demo.ts'
 
 export const dataRouter = Router()
 export const publicDataRouter = Router()
+
+function householdData<T>(req: Request, personId: string, payload: T): T {
+  const demo = personId === req.user!.id ? req.user!.is_demo : one<{ is_demo: number }>('SELECT is_demo FROM users WHERE id = ?', personId)?.is_demo
+  return demo ? localizeDemoData(payload, asLang(req.user!.language)) : payload
+}
 
 const tzOf = (personId: string) => one<{ timezone: string }>('SELECT timezone FROM users WHERE id = ?', personId)?.timezone || 'Asia/Almaty'
 const str = (v: unknown, max = 500) => (v === undefined || v === null ? null : String(v).slice(0, max))
@@ -150,13 +156,13 @@ publicDataRouter.get('/files/:id', (req, res) => {
   if (!f || !existsSync(p)) throw new HttpError(404, 'not_found')
   res.setHeader('Content-Type', f.mime)
   res.setHeader('Cache-Control', 'private, max-age=3600')
-  createReadStream(p).pipe(res)
+  res.sendFile(p)
 })
 
 // ---------------- person profile (for caregivers too) ----------------
 dataRouter.get('/person', (req, res) => {
   const personId = resolvePerson(req)
-  res.json({ person: publicUser(personId) })
+  res.json(householdData(req, personId, { person: publicUser(personId) }))
 })
 dataRouter.patch('/person', (req, res) => {
   const personId = resolvePerson(req, 'settings')
@@ -215,7 +221,7 @@ dataRouter.get('/today', (req, res) => {
     open: occ.filter((o) => ['scheduled', 'pending', 'snoozed'].includes(o.status)).length,
     attention: occ.filter((o) => ['missed', 'needs_help'].includes(o.status)).length,
   }
-  res.json({ date, timezone: tz, now: now(), occurrences: occ, events, upcoming, counts })
+  res.json(householdData(req, personId, { date, timezone: tz, now: now(), occurrences: occ, events, upcoming, counts }))
 })
 
 dataRouter.get('/calendar', (req, res) => {
@@ -241,7 +247,7 @@ dataRouter.get('/calendar', (req, res) => {
     ).map(eventOut)
     out.push({ date, occurrences: [...real, ...virtual].sort((a, b) => a.scheduledAt - b.scheduledAt), events })
   }
-  res.json({ timezone: tz, days: out })
+  res.json(householdData(req, personId, { timezone: tz, days: out }))
 })
 
 // ---------------- tasks ----------------
@@ -294,10 +300,13 @@ export function createTask(personId: string, actorId: string, b: any) {
 
 dataRouter.get('/tasks', (req, res) => {
   const personId = resolvePerson(req)
-  res.json({ tasks: all<any>('SELECT * FROM tasks WHERE person_id = ? AND active = 1 ORDER BY time', personId).map(taskOut) })
+  res.json(householdData(req, personId, { tasks: all<any>('SELECT * FROM tasks WHERE person_id = ? AND active = 1 ORDER BY time', personId).map(taskOut) }))
 })
 dataRouter.post('/tasks', (req, res) => {
   const personId = resolvePerson(req, 'schedule')
+  if (req.body?.photo && !one("SELECT id FROM files WHERE id = ? AND person_id = ? AND mime LIKE 'image/%'", req.body.photo, personId)) {
+    throw new HttpError(404, 'not_found')
+  }
   res.json({ task: taskOut(createTask(personId, req.user!.id, req.body || {})) })
 })
 dataRouter.patch('/tasks/:id', (req, res) => {
@@ -305,6 +314,9 @@ dataRouter.patch('/tasks/:id', (req, res) => {
   const t = one<any>('SELECT * FROM tasks WHERE id = ? AND person_id = ?', req.params.id, personId)
   if (!t) throw new HttpError(404, 'not_found')
   const f = taskFields(req.body || {})
+  if (f.photo && !one("SELECT id FROM files WHERE id = ? AND person_id = ? AND mime LIKE 'image/%'", f.photo, personId)) {
+    throw new HttpError(404, 'not_found')
+  }
   const cols = Object.keys(f)
   if (cols.length) run(`UPDATE tasks SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...cols.map((c) => f[c]), now(), t.id)
   rebuildTask(t.id, tzOf(personId))
@@ -338,7 +350,7 @@ dataRouter.get('/occurrences/:id', (req, res) => {
     o.id,
   )
   const reminders = all<any>('SELECT * FROM reminders WHERE ref_id = ? ORDER BY created_at', o.id)
-  res.json({ occurrence: occOut(o), history, reminders: reminders.map((r) => ({ ...r, detail: j(r.detail, {}) })) })
+  res.json(householdData(req, personId, { occurrence: occOut(o), history, reminders: reminders.map((r) => ({ ...r, detail: j(r.detail, {}) })) }))
 })
 dataRouter.post('/occurrences/:id/:action', async (req, res) => {
   const action = req.params.action as OccAction
@@ -401,13 +413,13 @@ async function announceEvent(personId: string, ev: any, changed: boolean) {
 dataRouter.get('/events', (req, res) => {
   const personId = resolvePerson(req)
   const from = Number(req.query.from) || now() - 24 * 3600 * 1000
-  res.json({ events: all<any>('SELECT * FROM scheduled_events WHERE person_id = ? AND starts_at >= ? ORDER BY starts_at LIMIT 100', personId, from).map(eventOut) })
+  res.json(householdData(req, personId, { events: all<any>('SELECT * FROM scheduled_events WHERE person_id = ? AND starts_at >= ? ORDER BY starts_at LIMIT 100', personId, from).map(eventOut) }))
 })
 dataRouter.get('/events/:id', (req, res) => {
   const personId = resolvePerson(req)
   const e = one<any>('SELECT * FROM scheduled_events WHERE id = ? AND person_id = ?', req.params.id, personId)
   if (!e) throw new HttpError(404, 'not_found')
-  res.json({ event: eventOut(e) })
+  res.json(householdData(req, personId, { event: eventOut(e) }))
 })
 dataRouter.post('/events', async (req, res) => {
   const personId = resolvePerson(req, 'schedule')
@@ -474,7 +486,7 @@ dataRouter.get('/family', (req, res) => {
     )
     return { ...familyOut(m), nextEvent: next ? eventOut(next) : null }
   })
-  res.json({ members, timezone: tz })
+  res.json(householdData(req, personId, { members, timezone: tz }))
 })
 dataRouter.get('/family/:id', (req, res) => {
   const personId = resolvePerson(req)
@@ -485,7 +497,7 @@ dataRouter.get('/family/:id', (req, res) => {
     "SELECT * FROM scheduled_events WHERE person_id = ? AND host_member_id = ? AND starts_at > ? AND status != 'cancelled' ORDER BY starts_at LIMIT 1",
     personId, m.id, now(),
   )
-  res.json({ member: { ...familyOut(m), nextEvent: next ? eventOut(next) : null }, memories })
+  res.json(householdData(req, personId, { member: { ...familyOut(m), nextEvent: next ? eventOut(next) : null }, memories }))
 })
 dataRouter.post('/family', (req, res) => {
   const personId = resolvePerson(req, 'family')
@@ -524,7 +536,7 @@ dataRouter.delete('/family/:id', (req, res) => {
 // ---------------- memories ----------------
 dataRouter.get('/memories', (req, res) => {
   const personId = resolvePerson(req)
-  res.json({ memories: all<any>('SELECT * FROM memories WHERE person_id = ? ORDER BY date_sort DESC, created_at DESC', personId).map(memoryOut) })
+  res.json(householdData(req, personId, { memories: all<any>('SELECT * FROM memories WHERE person_id = ? ORDER BY date_sort DESC, created_at DESC', personId).map(memoryOut) }))
 })
 dataRouter.post('/memories', (req, res) => {
   const personId = resolvePerson(req, 'family')
@@ -572,13 +584,13 @@ function routineOut(r: any) {
 }
 dataRouter.get('/routines', (req, res) => {
   const personId = resolvePerson(req)
-  res.json({ routines: all<any>('SELECT * FROM guided_routines WHERE person_id = ? ORDER BY created_at', personId).map(routineOut) })
+  res.json(householdData(req, personId, { routines: all<any>('SELECT * FROM guided_routines WHERE person_id = ? ORDER BY created_at', personId).map(routineOut) }))
 })
 dataRouter.get('/routines/:id', (req, res) => {
   const personId = resolvePerson(req)
   const r = one<any>('SELECT * FROM guided_routines WHERE id = ? AND person_id = ?', req.params.id, personId)
   if (!r) throw new HttpError(404, 'not_found')
-  res.json({ routine: routineOut(r) })
+  res.json(householdData(req, personId, { routine: routineOut(r) }))
 })
 function saveSteps(rid: string, steps: any[]) {
   run('DELETE FROM routine_steps WHERE routine_id = ?', rid)
@@ -624,7 +636,10 @@ dataRouter.post('/routines/:id/complete', (req, res) => {
 // ---------------- notifications & push ----------------
 dataRouter.get('/notifications', (req, res) => {
   const rows = all<any>('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 80', req.user!.id)
-  res.json({ notifications: rows.map((r) => ({ id: r.id, type: r.type, title: r.title, body: r.body, data: j(r.data, {}), readAt: r.read_at, createdAt: r.created_at })) })
+  res.json(householdData(req, req.user!.id, { notifications: rows.map((r) => {
+    const { voiceFile, ...data } = j<Record<string, any>>(r.data, {})
+    return { id: r.id, type: r.type, title: r.title, body: r.body, data: { ...data, audioUrl: signedFileUrl(voiceFile) }, readAt: r.read_at, createdAt: r.created_at }
+  }) }))
 })
 dataRouter.post('/notifications/read', (req, res) => {
   const ids: string[] = req.body?.ids || []

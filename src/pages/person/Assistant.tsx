@@ -1,22 +1,24 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Mic, Square, Send, Camera, Image as ImageIcon, HeartHandshake, Check, Siren, CalendarDays, BellPlus, RefreshCw, Volume2, ShieldCheck, ChevronRight } from 'lucide-react'
-import { useT } from '../../i18n'
+import { useT, type Lang } from '../../i18n'
 import { useAuth } from '../../lib/auth'
 import { api, compressImage } from '../../lib/api'
-import { startRecording, type Recorder } from '../../lib/voice'
+import { startRecording, stopSpeaking, type Recorder } from '../../lib/voice'
 import { useAssistantStatus, useFamily, useEvent, useMemories, useOccAction, signal } from '../../lib/hooks'
 import { Helper, Button, Sheet, Badge, useHelperName, cx, useToast } from '../../components/ui'
 import { Avatar, Photo } from '../../components/People'
 import type { MascotState } from '../../components/Mascot'
 import { ContactSheet, useSpeaker, VisitCard } from './parts'
 
-type Msg = { role: 'user' | 'assistant'; text: string; image?: string; ui?: any[]; engine?: string; risk?: string | null }
+type Msg = { role: 'user' | 'assistant'; text: string; image?: string; ui?: any[]; engine?: string; risk?: string | null; lang?: Lang }
 
 export function Assistant() {
   const { t, lang } = useT()
   const nav = useNavigate()
+  const qc = useQueryClient()
   const [sp] = useSearchParams()
   const { user } = useAuth()
   const status = useAssistantStatus()
@@ -26,17 +28,21 @@ export function Assistant() {
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [phase, setPhase] = useState<'idle' | 'listening' | 'thinking'>('idle')
   const [text, setText] = useState('')
+  const [heard, setHeard] = useState<{ text: string; image?: string } | null>(null)
   const [level, setLevel] = useState(0)
   const [sessionId, setSessionId] = useState<string | undefined>()
   const [camOpen, setCamOpen] = useState(false)
   const [photoOpen, setPhotoOpen] = useState(false)
   const [contact, setContact] = useState<{ open: boolean; memberIds?: string[]; reason?: string }>({ open: false })
   const rec = useRef<Recorder | null>(null)
+  const clearTimers = useRef<(() => void) | null>(null)
   const browserRec = useRef<any>(null)
   const pendingImage = useRef<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const ai = status.data?.ai
-  const serverSpeechRecognition = status.data?.stt ?? ai
+  const [sttQuota, setSttQuota] = useState(false)
+  const sttProviders = (status.data as any)?.speech?.stt
+  const serverSpeechRecognition = !sttQuota && (sttProviders ? sttProviders.gemini || sttProviders.openai : status.data?.stt ?? ai)
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
@@ -47,10 +53,12 @@ export function Assistant() {
     return () => {
       rec.current?.cancel()
       browserRec.current?.abort?.()
+      clearTimers.current?.()
     }
   }, [status.data])
 
-  async function ask(body: { text?: string; audio?: string; image?: string }) {
+  async function ask(body: { text: string; image?: string }, fromVoice = false) {
+    if (phase === 'thinking') return
     setPhase('thinking')
     stop()
     if (body.text) setMsgs((m) => [...m, { role: 'user', text: body.text!, image: body.image }])
@@ -61,25 +69,32 @@ export function Assistant() {
         return
       }
       setSessionId(r.sessionId)
-      setMsgs((m) => {
-        const next = [...m]
-        if (body.audio && r.transcript) next.push({ role: 'user', text: r.transcript, image: body.image })
-        next.push({ role: 'assistant', text: r.reply, ui: r.ui, engine: r.engine, risk: r.risk })
-        return next
-      })
+      setMsgs((m) => [...m, { role: 'assistant', text: r.reply, ui: r.ui, engine: r.engine, risk: r.risk, lang: r.lang }])
       setPhase('idle')
       const contactUi = r.ui?.find((u: any) => u.type === 'contact')
       if (contactUi && (r.risk === 'emergency' || r.risk === 'lost')) setContact({ open: true, memberIds: contactUi.memberIds, reason: 'help' })
-      say(r.reply)
+      if (r.ui?.some((u: any) => u.type === 'reminder_created' || u.type === 'reminder_updated')) {
+        for (const key of ['today', 'tasks', 'calendar']) qc.invalidateQueries({ queryKey: [key] })
+      }
+      say(r.reply, { force: fromVoice, lang: r.lang })
     } catch (e: any) {
       setPhase('idle')
       toast({ title: t(`errors.${e.code}`) || t('common.errorTitle'), tone: 'rose' })
     }
   }
 
+  function confirmTranscript(transcript: string) {
+    const image = pendingImage.current || undefined
+    pendingImage.current = null
+    if (transcript.trim()) setHeard({ text: transcript.trim(), image })
+    else toast({ title: t('errors.stt_failed'), tone: 'rose' })
+    setPhase('idle')
+  }
+
   async function startListening() {
     if (phase === 'listening') return stopListening()
-    stop()
+    if (phase === 'thinking') return
+    stopSpeaking()
     signal('voice_used')
     if (serverSpeechRecognition) {
       try {
@@ -87,11 +102,12 @@ export function Assistant() {
         setPhase('listening')
         const tick = setInterval(() => setLevel(rec.current?.level() || 0), 120)
         const auto = setTimeout(() => stopListening(), 20000)
-        ;(rec.current as any)._cleanup = () => {
+        clearTimers.current = () => {
           clearInterval(tick)
           clearTimeout(auto)
         }
       } catch (e: any) {
+        pendingImage.current = null
         toast({ title: e?.name === 'NotAllowedError' ? t('assistant.micDenied') : t('assistant.micUnsupported'), tone: 'rose' })
       }
       return
@@ -106,12 +122,17 @@ export function Assistant() {
     r.lang = { kk: 'kk-KZ', ru: 'ru-RU', en: 'en-US' }[lang]
     r.interimResults = false
     r.onresult = (e: any) => {
-      const txt = e.results[0][0].transcript
-      setPhase('idle')
-      ask({ text: txt })
+      confirmTranscript(e.results[0][0].transcript)
     }
-    r.onerror = () => setPhase('idle')
-    r.onend = () => setPhase((p) => (p === 'listening' ? 'idle' : p))
+    r.onerror = () => {
+      pendingImage.current = null
+      toast({ title: t('errors.stt_failed'), tone: 'rose' })
+    }
+    r.onend = () => {
+      if (browserRec.current === r) browserRec.current = null
+      pendingImage.current = null
+      setPhase((p) => (p === 'listening' ? 'idle' : p))
+    }
     browserRec.current = r
     setPhase('listening')
     r.start()
@@ -126,19 +147,25 @@ export function Assistant() {
     const r = rec.current
     if (!r) return
     rec.current = null
-    ;(r as any)._cleanup?.()
+    clearTimers.current?.()
     setLevel(0)
     try {
       const { dataUrl, ms } = await r.stop()
       if (ms < 500) {
+        pendingImage.current = null
         setPhase('idle')
         return
       }
-      const image = pendingImage.current || undefined
+      setPhase('thinking')
+      const { transcript } = await api<{ transcript: string }>('/assistant/transcribe', { body: { audio: dataUrl, lang, strictLang: true } })
+      confirmTranscript(transcript)
+    } catch (e: any) {
       pendingImage.current = null
-      ask({ audio: dataUrl, image })
-    } catch {
       setPhase('idle')
+      if (e?.code === 'stt_quota') {
+        setSttQuota(true)
+        toast({ title: t('errors.stt_quota'), tone: 'sun' })
+      } else toast({ title: t('errors.stt_failed'), tone: 'rose' })
     }
   }
 
@@ -188,7 +215,7 @@ export function Assistant() {
                     {m.text}
                     {m.role === 'assistant' && (
                       <div className="flex items-center gap-2 mt-2">
-                        <button onClick={() => { say(m.text, { force: true }); signal('replay_audio') }} className="inline-flex items-center gap-1 text-primary font-extrabold text-sm">
+                        <button onClick={() => { say(m.text, { force: true, lang: m.lang }); signal('replay_audio') }} className="inline-flex items-center gap-1 text-primary font-extrabold text-sm">
                           <Volume2 size={16} /> {t('common.listen')}
                         </button>
                         {m.engine === 'safety' && (
@@ -227,7 +254,7 @@ export function Assistant() {
               className="flex-1 flex items-center gap-2"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (!text.trim()) return
+                if (!text.trim() || phase === 'thinking') return
                 signal('text_used')
                 ask({ text: text.trim() })
                 setText('')
@@ -235,7 +262,7 @@ export function Assistant() {
             >
               <input className="field !rounded-full" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('assistant.typeHere')} enterKeyHint="send" />
               {text && (
-                <button className="w-12 h-12 rounded-full bg-primary-soft text-primary grid place-items-center shrink-0" aria-label={t('common.send')}>
+                <button disabled={phase === 'thinking'} className="w-12 h-12 rounded-full bg-primary-soft text-primary grid place-items-center shrink-0 disabled:opacity-50" aria-label={t('common.send')}>
                   <Send size={20} />
                 </button>
               )}
@@ -243,7 +270,7 @@ export function Assistant() {
             <motion.button
               whileTap={{ scale: 0.94 }}
               onClick={startListening}
-              disabled={phase === 'thinking'}
+              disabled={phase === 'thinking' || status.isPending}
               className={cx('w-20 h-20 rounded-full grid place-items-center shrink-0 shadow-lift relative disabled:opacity-60', phase === 'listening' ? 'bg-rose text-white' : 'bg-primary text-primary-ink')}
               aria-label={phase === 'listening' ? t('assistant.tapToStop') : t('assistant.tapToTalk')}
             >
@@ -265,11 +292,27 @@ export function Assistant() {
         onVoice={(image) => {
           setCamOpen(false)
           pendingImage.current = image
-          setMsgs((m) => [...m, { role: 'user', text: '📷', image }])
           startListening()
         }}
         voice={!!serverSpeechRecognition}
       />
+      <Sheet open={!!heard} onClose={() => setHeard(null)} title={t('interaction.heardTitle')}>
+        {heard && (
+          <div className="flex flex-col gap-3">
+            <label className="font-bold" htmlFor="heard-question">{t('interaction.heardEdit')}</label>
+            <textarea id="heard-question" className="field min-h-24" value={heard.text} onChange={(e) => setHeard({ ...heard, text: e.target.value })} />
+            <Button size="lg" icon={Check} disabled={!heard.text.trim()} onClick={() => {
+              setHeard(null)
+              ask({ text: heard.text.trim(), image: heard.image }, true)
+            }}>{t('interaction.heardSend')}</Button>
+            <Button variant="soft" icon={Mic} onClick={() => {
+              pendingImage.current = heard.image || null
+              setHeard(null)
+              startListening()
+            }}>{t('interaction.heardRetry')}</Button>
+          </div>
+        )}
+      </Sheet>
       <PhotoPicker open={photoOpen} onClose={() => setPhotoOpen(false)} onPick={(name) => { setPhotoOpen(false); ask({ text: `${t('assistant.photo')}: ${name}` }) }} />
       <ContactSheet open={contact.open} onClose={() => setContact({ open: false })} memberIds={contact.memberIds} reason={contact.reason} />
     </div>
@@ -346,7 +389,11 @@ function UiAction({ u, onContact }: { u: any; onContact: (ids?: string[], reason
         <Siren /> {t('contact.emergency')}
       </a>
     )
-  if (u.type === 'reminder_created') return <Badge tone="mint"><BellPlus size={14} /> {t('assistant.reminderCreated')}</Badge>
+  if (u.type === 'reminder_created' || u.type === 'reminder_updated') return (
+    <Button variant="soft" icon={BellPlus} onClick={() => nav(u.date ? `/p/day?date=${encodeURIComponent(u.date)}` : '/p/day')}>
+      {t(u.type === 'reminder_updated' ? 'common.saved' : 'assistant.reminderCreated')} {u.time && `· ${u.time}`}
+    </Button>
+  )
   if (u.type === 'show_schedule')
     return (
       <Button size="sm" variant="ghost" icon={CalendarDays} onClick={() => nav('/p/day')}>

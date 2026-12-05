@@ -16,6 +16,7 @@ import { EventPage } from './EventPage'
 import { RoutinePage } from './Routine'
 import { Profile } from './Profile'
 import { Games } from './Games'
+import { useSpeaker } from './parts'
 
 const NAV = {
   home: { icon: HomeIcon, to: '/p/home' },
@@ -29,6 +30,7 @@ const NAV = {
 export default function PersonApp() {
   const { user } = useAuth()
   const { t } = useT()
+  const { say } = useSpeaker()
   const loc = useLocation()
   const prefs = user!.prefs
   // Supported mode keeps profile reachable via a small gear on Home only; others get a bottom bar.
@@ -69,7 +71,7 @@ export default function PersonApp() {
             {sections.map((s) => {
               const { icon: Icon, to } = NAV[s]
               return (
-                <NavLink key={s} to={to} className={({ isActive }) => cx('flex-1 flex flex-col items-center justify-center gap-0.5 rounded-[22px] font-extrabold transition-colors', big ? 'h-20 text-[0.95rem]' : 'h-16 text-[0.8rem]', isActive ? 'bg-primary-soft text-primary' : 'text-muted')}>
+                <NavLink key={s} to={to} onClick={() => { void say(t(`nav.${s}`)) }} className={({ isActive }) => cx('flex-1 flex flex-col items-center justify-center gap-0.5 rounded-[22px] font-extrabold transition-colors', big ? 'h-20 text-[0.95rem]' : 'h-16 text-[0.8rem]', isActive ? 'bg-primary-soft text-primary' : 'text-muted')}>
                   {({ isActive }) => (
                     <>
                       <Icon size={big ? 30 : 24} strokeWidth={isActive ? 2.6 : 2.2} />

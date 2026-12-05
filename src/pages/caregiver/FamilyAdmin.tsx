@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Mic, Square, Upload, Trash2, Pencil, Volume2, ListChecks, BookHeart, Users } from 'lucide-react'
+import { Plus, Trash2, Pencil, Volume2, ListChecks, BookHeart, Users } from 'lucide-react'
 import { useT } from '../../i18n'
-import { api, compressImage, uploadDataUrl } from '../../lib/api'
-import { startRecording, type Recorder } from '../../lib/voice'
+import { api } from '../../lib/api'
+import { PhotoInput, VoiceRecorder } from '../../components/MediaInput'
 import { useFamily, useMemories, useRoutines } from '../../lib/hooks'
 import { Button, Card, Sheet, Field, Segmented, Confirm, Skeleton, Empty, Badge, useToast, cx } from '../../components/ui'
 import { Avatar, Photo } from '../../components/People'
@@ -84,79 +84,22 @@ export function FamilyAdmin() {
   )
 }
 
-function PhotoInput({ value, onChange, round }: { value: string | null; onChange: (fileId: string, url: string) => void; round?: boolean }) {
-  const { t } = useT()
-  const ref = useRef<HTMLInputElement>(null)
-  const [preview, setPreview] = useState<string | null>(value)
-  const [busy, setBusy] = useState(false)
-  useEffect(() => setPreview(value), [value])
-  return (
-    <div className="flex items-center gap-3">
-      {round ? <Avatar src={preview} size={80} /> : <Photo src={preview} className="w-32 aspect-[16/10] rounded-xl" />}
-      <Button variant="soft" icon={Upload} loading={busy} onClick={() => ref.current?.click()}>{t('fm.uploadPhoto')}</Button>
-      <input
-        ref={ref}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={async (e) => {
-          const f = e.target.files?.[0]
-          if (!f) return
-          setBusy(true)
-          try {
-            const data = await compressImage(f, 1024)
-            const r = await uploadDataUrl(data)
-            setPreview(data)
-            onChange(r.id, r.url)
-          } finally {
-            setBusy(false)
-          }
-        }}
-      />
-    </div>
-  )
-}
-
-function VoiceRecorder({ has, onDone }: { has: boolean; onDone: (fileId: string) => void }) {
-  const { t } = useT()
-  const toast = useToast()
-  const rec = useRef<Recorder | null>(null)
-  const [state, setState] = useState<'idle' | 'rec' | 'busy' | 'done'>(has ? 'done' : 'idle')
-  async function toggle() {
-    if (state === 'rec') {
-      setState('busy')
-      const r = await rec.current!.stop()
-      const up = await uploadDataUrl(r.dataUrl)
-      onDone(up.id)
-      setState('done')
-      return
-    }
-    try {
-      rec.current = await startRecording()
-      setState('rec')
-    } catch {
-      toast({ title: t('assistant.micDenied'), tone: 'rose' })
-    }
-  }
-  return (
-    <Button variant={state === 'rec' ? 'danger' : 'soft'} icon={state === 'rec' ? Square : Mic} loading={state === 'busy'} onClick={toggle}>
-      {state === 'rec' ? t('fm.recording') : state === 'done' ? `${t('fm.recorded')} · ${t('fm.replace')}` : t('fm.record')}
-    </Button>
-  )
-}
-
 export function MemberForm({ open, onClose, member }: { open: boolean; onClose: () => void; member?: Member | null }) {
   const { t } = useT()
   const qc = useQueryClient()
   const toast = useToast()
-  const blank = { name: '', relation: 'daughter', description: '', importantInfo: '', phone: '', photo: null as string | null, voiceFile: undefined as string | undefined, voiceNote: '' }
+  const blank = { name: '', relation: 'daughter', description: '', importantInfo: '', phone: '', photo: null as string | null, voiceFile: undefined as string | null | undefined, voiceNote: '' }
   const [f, setF] = useState(blank)
   const [preview, setPreview] = useState<string | null>(null)
+  const [voicePreview, setVoicePreview] = useState<string | null>(null)
+  const [recording, setRecording] = useState(false)
   const [del, setDel] = useState(false)
   useEffect(() => {
     if (open) {
       setF(member ? { ...blank, name: member.name, relation: member.relation, description: member.description || '', importantInfo: member.importantInfo || '', phone: member.phone || '', photo: null, voiceNote: member.voiceNote || '' } : blank)
       setPreview(member?.photo || null)
+      setVoicePreview(member?.voiceUrl || null)
+      setRecording(false)
     }
   }, [open, member?.id])
   const up = (k: string, v: any) => setF((x) => ({ ...x, [k]: v }))
@@ -200,14 +143,14 @@ export function MemberForm({ open, onClose, member }: { open: boolean; onClose: 
         </Field>
         <div className="card p-4 flex flex-col gap-3 bg-peach-soft/40">
           <div className="font-extrabold">{t('fm.voice')}</div>
-          <VoiceRecorder has={!!member?.voiceUrl} onDone={(id) => up('voiceFile', id)} />
+          <VoiceRecorder value={voicePreview} onBusy={setRecording} onChange={(id, url) => { up('voiceFile', id); setVoicePreview(url) }} onRemove={() => { up('voiceFile', null); setVoicePreview(null) }} />
           <Field label={t('fm.voiceText')}>
             <textarea className="field min-h-16" value={f.voiceNote} onChange={(e) => up('voiceNote', e.target.value)} />
           </Field>
         </div>
         <div className="flex gap-2">
           {member && <Button variant="outline" icon={Trash2} className="text-rose" onClick={() => setDel(true)}>{t('common.delete')}</Button>}
-          <Button full size="lg" loading={save.isPending} disabled={!f.name} onClick={() => save.mutate()}>{t('common.save')}</Button>
+          <Button full size="lg" loading={save.isPending} disabled={!f.name || recording} onClick={() => save.mutate()}>{t('common.save')}</Button>
         </div>
       </div>
       <Confirm open={del} danger title={t('common.delete')} body={t('fm.deleteConfirm')} confirmLabel={t('common.delete')} onClose={() => setDel(false)} onConfirm={async () => { await api(`/family/${member!.id}`, { method: 'DELETE' }); qc.invalidateQueries({ queryKey: ['family'] }); setDel(false); onClose() }} />

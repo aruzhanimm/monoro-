@@ -15,10 +15,35 @@ export const DEMO = {
 }
 
 type L3 = Record<Lang, string>
-const L = (ru: string, en: string, kk: string): L3 => ({ ru, en, kk })
+const translations = new Map<string, L3>()
+function L(ru: string, en: string, kk: string): L3 {
+  const localized = { ru, en, kk }
+  for (const text of Object.values(localized)) if (text) translations.set(text, localized)
+  return localized
+}
+
+export function demoText(text: string, lang: Lang): string {
+  return translations.get(text)?.[lang] ?? text
+}
+
+/** Seed fixtures are available in all three languages, including in an existing demo database. */
+export function localizeDemoData<T>(value: T, lang: Lang): T {
+  if (typeof value === 'string') return demoText(value, lang) as T
+  if (Array.isArray(value)) return value.map((item) => localizeDemoData(item, lang)) as T
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, localizeDemoData(item, lang)])) as T
+  }
+  return value
+}
 
 const legacyAvatar = (options: Record<string, string | number | boolean>) => `illu:avatar:${JSON.stringify(options)}`
 const demoPhoto = (name: string) => `/assets/demo-family/${name}.webp`
+
+export const DEMO_REMINDER = {
+  title: L('Посмотреть фото с Иссык-Куля', 'Look at the Issyk-Kul photo', 'Ыстықкөлдегі суретті қарау'),
+  description: L('Откройте семейный снимок у озера.', 'Look at the family photo by the lake.', 'Көл жағасындағы отбасылық суретті қараңыз.'),
+  photo: demoPhoto('lake'),
+}
 
 const BIBIGUL = {
   photo: demoPhoto('bibigul'),
@@ -117,18 +142,41 @@ function upsertUser(email: string, role: 'person' | 'caregiver', name: string, l
   return uid
 }
 
+const COPY = {
+  about: L('Много лет работала врачом-педиатром в Алматы. Любит чай с молоком.', 'Worked for many years as a children’s doctor in Almaty. Loves tea with milk.', 'Көп жыл Алматыда балалар дәрігері болып істеген. Сүтті шайды жақсы көреді.'),
+  tea: L('Пьёт чай с молоком утром', 'Drinks tea with milk in the morning', 'Таңертең сүтті шай ішеді'),
+  walk: L('Гуляет после обеда', 'Walks after lunch', 'Түстен кейін серуендейді'),
+  news: L('Смотрит новости в 20:00', 'Watches the news at 8 pm', '20:00-де жаңалық көреді'),
+  knitting: L('Вязание', 'Knitting', 'Тоқу'),
+  songs: L('Казахские песни', 'Kazakh songs', 'Қазақ әндері'),
+  plants: L('Комнатные цветы', 'House plants', 'Бөлме гүлдері'),
+  aigulVisit: L('Айгуль придёт в гости', 'Aigul is coming to visit', 'Айгүл қонаққа келеді'),
+  teaVisit: L('Принесу баурсаки, попьём чай вместе.', 'I will bring baursaks and we will have tea together.', 'Бауырсақ әкелемін, бірге шай ішеміз.'),
+  home: L('Дома', 'At home', 'Үйде'),
+  doctorVisit: L('Плановый визит к терапевту', 'Routine visit to the GP', 'Терапевтке жоспарлы бару'),
+  pickup: L('Айгуль заедет за вами в 11:30.', 'Aigul will pick you up at 11:30.', 'Айгүл сізді 11:30-да алып кетеді.'),
+  clinic: L('Поликлиника №5', 'Clinic No. 5', '№5 емхана'),
+  videoCall: L('Видеозвонок с Ерланом и Тимуром', 'Video call with Erlan and Timur', 'Ерлан және Тимурмен бейнеқоңырау'),
+  alinaVisit: L('Алина приедет на выходные', 'Alina comes for the weekend', 'Алина демалысқа келеді'),
+  stories: L('Хочет послушать истории про Иссык-Куль.', 'She wants to hear stories about Issyk-Kul.', 'Ыстықкөл туралы әңгіме тыңдағысы келеді.'),
+  noteTitle: L('Сообщение от Айгуль', 'Message from Aigul', 'Айгүлден хабарлама'),
+  noteBody: L('Мама, доброе утро! Вечером приду, попьём чай. Целую!', 'Good morning, Mum! I’ll come over this evening for tea. Love you!', 'Апа, қайырлы таң! Кешке келемін, шай ішеміз. Сүйемін!'),
+  personName: L('Бибигуль Ахметова', 'Bibigul Akhmetova', 'Бибігүл Ахметова'),
+  address: L('Бибигуль апа', 'Bibigul', 'Бибігүл апа'),
+}
+
 export function seedDemo(lang: Lang = 'ru', timezone = 'Asia/Almaty') {
   const tz = isValidTz(timezone) ? timezone : 'Asia/Almaty'
   return tx(() => {
-    const personName = { ru: 'Бибигуль Ахметова', en: 'Bibigul Akhmetova', kk: 'Бибігүл Ахметова' }[lang]
-    const address = { ru: 'Бибигуль апа', en: 'Bibigul', kk: 'Бибігүл апа' }[lang]
+    const personName = COPY.personName[lang]
+    const address = COPY.address[lang]
     const pid = upsertUser(DEMO.person.email, 'person', personName, lang, tz, null, '+70000000000', address)
     run('UPDATE users SET photo = ? WHERE id = ?', BIBIGUL.photo, pid)
     run(
       'UPDATE user_profiles SET about = ?, habits = ?, hobbies = ?, trusted_contact_name = ?, trusted_contact_phone = ?, birth_date = ? WHERE user_id = ?',
-      L('Много лет работала врачом-педиатром в Алматы. Любит чай с молоком.', 'Worked for many years as a children’s doctor in Almaty. Loves tea with milk.', 'Көп жыл Алматыда балалар дәрігері болып істеген. Сүтті шайды жақсы көреді.')[lang],
-      JSON.stringify([L('Пьёт чай с молоком утром', 'Drinks tea with milk in the morning', 'Таңертең сүтті шай ішеді')[lang], L('Гуляет после обеда', 'Walks after lunch', 'Түстен кейін серуендейді')[lang], L('Смотрит новости в 20:00', 'Watches the news at 8 pm', '20:00-де жаңалық көреді')[lang]]),
-      JSON.stringify([L('Вязание', 'Knitting', 'Тоқу')[lang], L('Казахские песни', 'Kazakh songs', 'Қазақ әндері')[lang], L('Комнатные цветы', 'House plants', 'Бөлме гүлдері')[lang]]),
+      COPY.about[lang],
+      JSON.stringify([COPY.tea[lang], COPY.walk[lang], COPY.news[lang]]),
+      JSON.stringify([COPY.knitting[lang], COPY.songs[lang], COPY.plants[lang]]),
       PEOPLE[0].name[lang], PEOPLE[0].phone, '1952-03-14', pid,
     )
     savePrefs(pid, { mode: 'independent', theme: 'lavender', textScale: 1.15, adaptiveConsent: true, companion: 'aya', mascotColor: 'mint', mascotAccessory: 'scarf' }, pid)
@@ -210,10 +258,10 @@ export function seedDemo(lang: Lang = 'ru', timezone = 'Asia/Almaty') {
         'INSERT INTO scheduled_events (id, person_id, title, description, kind, starts_at, location, participants, host_member_id, status, remind_before_min, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         id(), pid, title[lang], desc?.[lang] || null, kind, ts, location?.[lang] || null, JSON.stringify(host ? [mem[host]] : []), host ? mem[host] : null, status, 60, cid, now(), now(),
       )
-    ev(L('Айгуль придёт в гости', 'Aigul is coming to visit', 'Айгүл қонаққа келеді'), 'visit', visitTs, 'aigul', L('Принесу баурсаки, попьём чай вместе.', 'I will bring baursaks and we will have tea together.', 'Бауырсақ әкелемін, бірге шай ішеміз.'), L('Дома', 'At home', 'Үйде'), 'confirmed')
-    ev(L('Плановый визит к терапевту', 'Routine visit to the GP', 'Терапевтке жоспарлы бару'), 'doctor', zonedToUtc(addDays(today, 1), '12:00', tz), 'aigul', L('Айгуль заедет за вами в 11:30.', 'Aigul will pick you up at 11:30.', 'Айгүл сізді 11:30-да алып кетеді.'), L('Поликлиника №5', 'Clinic No. 5', '№5 емхана'))
-    ev(L('Видеозвонок с Ерланом и Тимуром', 'Video call with Erlan and Timur', 'Ерлан және Тимурмен бейнеқоңырау'), 'call', zonedToUtc(addDays(today, 2), '19:00', tz), 'erlan', null, null)
-    ev(L('Алина приедет на выходные', 'Alina comes for the weekend', 'Алина демалысқа келеді'), 'visit', zonedToUtc(addDays(today, 4), '11:00', tz), 'alina', L('Хочет послушать истории про Иссык-Куль.', 'She wants to hear stories about Issyk-Kul.', 'Ыстықкөл туралы әңгіме тыңдағысы келеді.'), null)
+    ev(COPY.aigulVisit, 'visit', visitTs, 'aigul', COPY.teaVisit, COPY.home, 'confirmed')
+    ev(COPY.doctorVisit, 'doctor', zonedToUtc(addDays(today, 1), '12:00', tz), 'aigul', COPY.pickup, COPY.clinic)
+    ev(COPY.videoCall, 'call', zonedToUtc(addDays(today, 2), '19:00', tz), 'erlan', null, null)
+    ev(COPY.alinaVisit, 'visit', zonedToUtc(addDays(today, 4), '11:00', tz), 'alina', COPY.stories, null)
 
     // Simulated smart-home devices + a few simulated events (flagged simulated=1).
     const devIds: string[] = []
@@ -235,8 +283,8 @@ export function seedDemo(lang: Lang = 'ru', timezone = 'Asia/Almaty') {
     // A family note + some interaction signals (for the Adaptive Support Engine demo).
     run(
       "INSERT INTO notifications (id, user_id, person_id, type, title, body, data, created_at) VALUES (?,?,?,'family_note',?,?,?,?)",
-      id(), pid, pid, L('Сообщение от Айгуль', 'Message from Aigul', 'Айгүлден хабарлама')[lang],
-      L('Мама, доброе утро! Вечером приду, попьём чай. Целую!', 'Good morning, Mum! I’ll come over this evening for tea. Love you!', 'Апа, қайырлы таң! Кешке келемін, шай ішеміз. Сүйемін!')[lang],
+      id(), pid, pid, COPY.noteTitle[lang],
+      COPY.noteBody[lang],
       JSON.stringify({ fromName: PEOPLE[0].name[lang], memberId: mem.aigul, senderPhoto: PEOPLE[0].photo }), now() - 2 * 3600e3,
     )
     for (let i = 0; i < 6; i++) run("INSERT INTO activity_logs (id, person_id, actor_id, type, data, created_at) VALUES (?,?,?, 'signal_replay_audio', '{}', ?)", id(), pid, pid, now() - i * 3600e3)
