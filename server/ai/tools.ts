@@ -72,6 +72,7 @@ function memberFacts(m: any, ctx: ToolCtx) {
 }
 
 function occurrencesFor(ctx: ToolCtx, date: string) {
+  const currentTime = now()
   return all<any>(
     `SELECT o.id, o.status, o.scheduled_at, o.confirmed_at, t.title, t.category FROM task_occurrences o JOIN tasks t ON t.id = o.task_id
       WHERE o.person_id = ? AND o.local_date = ? AND o.status != 'cancelled' ORDER BY o.scheduled_at`,
@@ -81,18 +82,21 @@ function occurrencesFor(ctx: ToolCtx, date: string) {
     title: o.title,
     category: o.category,
     time: fmtTime(o.scheduled_at, ctx.tz, ctx.lang),
+    is_upcoming: o.scheduled_at >= currentTime,
     status: o.status,
     status_meaning:
-      o.status === 'done' ? 'confirmed by the user' : o.status === 'caregiver_confirmed' ? 'confirmed by family' : o.status === 'missed' ? 'not confirmed in time (unknown whether done)' : o.status === 'needs_help' ? 'user asked for help' : o.status === 'snoozed' ? 'postponed' : o.scheduled_at > now() ? 'planned, later today' : 'waiting for confirmation',
+      o.status === 'done' ? 'confirmed by the user' : o.status === 'caregiver_confirmed' ? 'confirmed by family' : o.status === 'missed' ? 'not confirmed in time (unknown whether done)' : o.status === 'needs_help' ? 'user asked for help' : o.status === 'snoozed' ? 'postponed' : o.scheduled_at >= currentTime ? 'planned, occurrence is upcoming' : 'waiting for confirmation',
   }))
 }
 
 function eventsBetween(ctx: ToolCtx, from: number, to: number) {
+  const currentTime = now()
   return all<any>("SELECT * FROM scheduled_events WHERE person_id = ? AND starts_at >= ? AND starts_at < ? AND status != 'cancelled' ORDER BY starts_at", ctx.personId, from, to).map((e) => {
-    const host = e.host_member_id ? one<any>('SELECT id, name, relation FROM family_members WHERE id = ?', e.host_member_id) : null
+    const host = e.host_member_id ? one<any>('SELECT id, name, relation FROM family_members WHERE id = ? AND person_id = ?', e.host_member_id, ctx.personId) : null
     return {
       event_id: e.id,
-      is_today: localDate(e.starts_at, ctx.tz) === localDate(now(), ctx.tz),
+      is_today: localDate(e.starts_at, ctx.tz) === localDate(currentTime, ctx.tz),
+      is_upcoming: e.starts_at >= currentTime,
       title: e.title,
       kind: e.kind,
       date: fmtDate(e.starts_at, ctx.tz, ctx.lang),
@@ -117,8 +121,11 @@ export const TOOL_DEFS = [
   { name: 'get_current_datetime', description: 'Current local date, weekday, time and part of day for the user.', parameters: { type: 'object', properties: {} } },
   {
     name: 'get_schedule',
-    description: "The user's planned activities (tasks with confirmation status) and visits/appointments for a day.",
-    parameters: { type: 'object', properties: { date: { type: 'string', description: "'today' | 'tomorrow' | 'yesterday' | YYYY-MM-DD" } } },
+    description: "The user's activities and visits for a day, including what remains today. Includes task confirmation status and whether visits are upcoming.",
+    parameters: { type: 'object', properties: {
+      date: { type: 'string', description: "'today' | 'tomorrow' | 'yesterday' | YYYY-MM-DD" },
+      remaining_only: { type: 'boolean', description: 'Set to true when asked what is left. Excludes past visits and tasks that are finished or no longer pending.' },
+    } },
   },
   {
     name: 'get_upcoming_events',
@@ -198,7 +205,16 @@ export async function runTool(name: string, args: any, ctx: ToolCtx): Promise<an
       const start = zonedToUtc(date, '00:00', ctx.tz)
       const end = zonedToUtc(addDays(date, 1), '00:00', ctx.tz)
       ctx.ui.push({ type: 'show_schedule', date })
-      return { date: fmtDate(start + 12 * 3600e3, ctx.tz, ctx.lang), activities: occurrencesFor(ctx, date), visits_and_appointments: eventsBetween(ctx, start, end) }
+      const activities = occurrencesFor(ctx, date)
+      const visits = eventsBetween(ctx, start, end)
+      const remaining = args?.remaining_only === true
+      return {
+        date: fmtDate(start + 12 * 3600e3, ctx.tz, ctx.lang),
+        activities: remaining ? activities.filter((activity) =>
+          (activity.status === 'scheduled' && activity.is_upcoming) || ['pending', 'snoozed', 'needs_help'].includes(activity.status),
+        ) : activities,
+        visits_and_appointments: remaining ? visits.filter((visit) => visit.is_upcoming) : visits,
+      }
     }
     case 'get_upcoming_events': {
       const days = Math.min(30, Math.max(1, Number(args?.days) || 7))

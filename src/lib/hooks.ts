@@ -31,7 +31,7 @@ export const useRoutines = () => useQuery<{ routines: Routine[] }>({ queryKey: [
 export const useNotes = () => useQuery<{ notes: any[] }>({ queryKey: ['notes'], queryFn: () => api('/notes') })
 export const useEvent = (id?: string) => useQuery<{ event: Ev }>({ queryKey: ['event', id], queryFn: () => api(`/events/${id}`), enabled: !!id })
 export const useConnections = () => useQuery<{ connections: any[] }>({ queryKey: ['connections'], queryFn: () => api('/connections') })
-export const useAssistantStatus = () => useQuery<{ ai: boolean }>({ queryKey: ['ai-status'], queryFn: () => api('/assistant/status'), staleTime: 5 * 60_000 })
+export const useAssistantStatus = () => useQuery<{ ai: boolean; stt?: boolean }>({ queryKey: ['ai-status'], queryFn: () => api('/assistant/status'), staleTime: 5 * 60_000 })
 
 export function useOccAction() {
   const qc = useQueryClient()

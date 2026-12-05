@@ -36,6 +36,7 @@ export function Assistant() {
   const pendingImage = useRef<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const ai = status.data?.ai
+  const serverSpeechRecognition = status.data?.stt ?? ai
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
@@ -80,7 +81,7 @@ export function Assistant() {
     if (phase === 'listening') return stopListening()
     stop()
     signal('voice_used')
-    if (ai) {
+    if (serverSpeechRecognition) {
       try {
         rec.current = await startRecording()
         setPhase('listening')
@@ -267,7 +268,7 @@ export function Assistant() {
           setMsgs((m) => [...m, { role: 'user', text: '📷', image }])
           startListening()
         }}
-        voice={!!ai}
+        voice={!!serverSpeechRecognition}
       />
       <PhotoPicker open={photoOpen} onClose={() => setPhotoOpen(false)} onPick={(name) => { setPhotoOpen(false); ask({ text: `${t('assistant.photo')}: ${name}` }) }} />
       <ContactSheet open={contact.open} onClose={() => setContact({ open: false })} memberIds={contact.memberIds} reason={contact.reason} />

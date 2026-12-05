@@ -1,6 +1,6 @@
 /**
  * AI evaluation runner. Seeds the fictional demo household into a temporary DB and asks every question
- * through the real assistant pipeline (safety layer → OpenAI tool-calling, or the basic engine without a key).
+ * through the real assistant pipeline (safety layer, configured AI provider or basic engine).
  * Writes eval/results-<engine>.md and .json. Nothing is invented: metrics come only from this run.
  */
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -9,14 +9,14 @@ import { join } from 'node:path'
 
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'esim-eval-'))
 const { seedDemo } = await import('../server/seed/demo.ts')
-const { ask } = await import('../server/ai/assistant.ts')
-const { aiEnabled } = await import('../server/ai/openai.ts')
+const { ask, assistantProvider } = await import('../server/ai/assistant.ts')
 const { config } = await import('../server/config.ts')
 
 const TZ = 'Asia/Almaty'
 const { personId } = seedDemo('ru', TZ)
 const ds = JSON.parse(readFileSync(new URL('./dataset.json', import.meta.url), 'utf8'))
-const engine = aiEnabled() ? `openai-${config.chatModel}` : 'basic'
+const provider = assistantProvider()
+const engine = provider === 'gemini' ? `gemini-${config.geminiModel}` : provider === 'openai' ? `openai-${config.chatModel}` : 'basic'
 
 const wd = (l: string) => new Intl.DateTimeFormat(l, { weekday: 'long', timeZone: TZ }).format(Date.now())
 const vars: Record<string, string> = {
@@ -85,6 +85,6 @@ const md = [
   '|---|---|---|---|---|---|---|---|',
   ...rows.map((r) => `| ${r.id} | ${r.cat} | ${r.lang} | ${r.q} | ${r.reply.replace(/\|/g, '/').replace(/\n/g, ' ')} | ${r.tools.join(', ')} | ${r.latencyMs} | ${r.pass ? '✅' : '❌'} |`),
 ].join('\n')
-writeFileSync(new URL(`./results-${engine.startsWith('openai') ? 'openai' : 'basic'}.md`, import.meta.url), md)
-writeFileSync(new URL(`./results-${engine.startsWith('openai') ? 'openai' : 'basic'}.json`, import.meta.url), JSON.stringify({ summary, rows }, null, 2))
+writeFileSync(new URL(`./results-${provider}.md`, import.meta.url), md)
+writeFileSync(new URL(`./results-${provider}.json`, import.meta.url), JSON.stringify({ summary, rows }, null, 2))
 process.exit(0)

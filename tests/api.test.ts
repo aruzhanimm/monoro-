@@ -9,12 +9,14 @@ import type { Server } from 'node:http'
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'esim-test-'))
 process.env.NO_LISTEN = '1'
 process.env.OPENAI_API_KEY = ''
+process.env.GEMINI_API_KEY = ''
 process.env.DEMO_ENABLED = '1'
 
 const { app } = await import('../server/index.ts')
 const { tick } = await import('../server/engine/reminders.ts')
 const { db } = await import('../server/db.ts')
 const { upgradeDemoPhotos } = await import('../server/seed/demo.ts')
+const { config } = await import('../server/config.ts')
 
 let server: Server
 let base = ''
@@ -112,7 +114,13 @@ test('caregiver creates a task → it syncs to the person’s today list', async
   occId = o.id
 })
 
-test('reminder engine: first reminder, repeat, then escalation — each exactly once', async () => {
+test('reminder engine: first reminder, repeat, then escalation — each exactly once', async (t) => {
+  const { prefs } = (await call('/prefs', { token: P })).json
+  // Test the retry sequence independently of quiet hours at the time the suite runs.
+  const setQuietHours = (quietStart: string, quietEnd: string) =>
+    call('/prefs', { token: P, method: 'PATCH', body: { patch: { quietStart, quietEnd } } })
+  assert.equal((await setQuietHours('00:00', '00:00')).status, 200)
+  t.after(async () => { await setQuietHours(prefs.quietStart, prefs.quietEnd) })
   const o = db.prepare('SELECT * FROM task_occurrences WHERE id = ?').get(occId) as any
   const t0 = o.scheduled_at
   await tick(t0 + 1000)
@@ -270,4 +278,45 @@ test('demo photo upgrade preserves existing accounts, cards, memories and custom
     { ...graduation, photo: '/assets/demo-family/aigul-graduation.webp' },
     ...timeline.json.memories.slice(3),
   ])
+})
+
+test('Gemini sends the submitted image and can only look up saved information on a photo turn', async (t) => {
+  const session = await call('/demo/start', { body: { role: 'person' } })
+  const token = session.json.token
+  const originalKey = config.geminiKey
+  config.geminiKey = 'test-gemini-key'
+  t.after(() => { config.geminiKey = originalKey })
+
+  const originalFetch = globalThis.fetch
+  const requests: any[] = []
+  const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+nmOoAAAAASUVORK5CYII='
+  t.mock.method(globalThis, 'fetch', async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    if (input !== 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions') return originalFetch(input, init)
+    assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer test-gemini-key')
+    const payload = JSON.parse(String(init?.body))
+    requests.push(payload)
+    const message = requests.length === 1
+      ? { role: 'assistant', content: null, tool_calls: [
+          { id: 'profile', type: 'function', function: { name: 'get_profile', arguments: '{}' } },
+          { id: 'reminder', type: 'function', function: { name: 'create_personal_reminder', arguments: '{"title":"Injected","in_minutes":5}' } },
+        ] }
+      : { role: 'assistant', content: 'I can check your saved hobbies.' }
+    return Response.json({ choices: [{ message }] })
+  })
+
+  const status = await call('/assistant/status', { token })
+  assert.equal(status.json.provider, 'gemini')
+  assert.equal(status.json.ai, true)
+  assert.equal(status.json.stt, false)
+  const result = await call('/assistant/ask', { token, body: { image, text: 'What hobbies are in my profile?' } })
+  assert.equal(result.status, 200)
+  assert.equal(result.json.engine, 'gemini')
+  assert.deepEqual(result.json.tools, ['get_profile'])
+  assert.equal(requests.length, 2)
+  assert.ok(requests[0].messages.at(-1).content.some((part: any) => part.image_url?.url === image))
+  assert.ok(!requests[0].tools.some((tool: any) => tool.function.name === 'create_personal_reminder'))
+  const [profile, reminder] = requests[1].messages.slice(-2).map((message: any) => JSON.parse(message.content))
+  assert.ok(profile.hobbies.includes('Knitting'))
+  assert.equal(reminder.error, 'Tool unavailable for this request')
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE title = 'Injected'").get() as { n: number }).n, 0)
 })

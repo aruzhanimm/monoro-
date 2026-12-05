@@ -1,5 +1,5 @@
 /**
- * "Basic mode" — deterministic intent engine used when OPENAI_API_KEY is missing or OpenAI fails.
+ * "Basic mode" — deterministic intent engine used when a language model is unavailable.
  * Uses the SAME grounded tools as the LLM path, so answers still come only from the personal database.
  * The client labels these answers as basic mode.
  */

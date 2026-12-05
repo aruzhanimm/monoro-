@@ -13,7 +13,7 @@ import { notesRouter } from './routes/notes.ts'
 import { demoRouter } from './routes/demo.ts'
 import { addClient } from './realtime.ts'
 import { startScheduler } from './engine/reminders.ts'
-import { aiEnabled } from './ai/openai.ts'
+import { assistantProvider } from './ai/assistant.ts'
 import { upgradeDemoPhotos } from './seed/demo.ts'
 
 if (config.demoEnabled) upgradeDemoPhotos()
@@ -29,7 +29,7 @@ app.use((_req, res, next) => {
   next()
 })
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, ai: aiEnabled(), time: Date.now() }))
+app.get('/api/health', (_req, res) => res.json({ ok: true, ai: assistantProvider() !== 'basic', time: Date.now() }))
 // Digital Asset Links: lets the Android APK (Trusted Web Activity) open full-screen without a URL bar.
 app.get('/.well-known/assetlinks.json', (_req, res) => {
   const f = resolve('android/assetlinks.json')
@@ -88,7 +88,7 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 
 if (process.env.NO_LISTEN !== '1') {
   app.listen(config.port, () => {
-    console.log(`Memoro server on http://localhost:${config.port}  (AI: ${aiEnabled() ? 'OpenAI enabled' : 'basic mode — set OPENAI_API_KEY'})`)
+    console.log(`Memoro server on http://localhost:${config.port}  (assistant: ${assistantProvider()})`)
     startScheduler()
   })
 }

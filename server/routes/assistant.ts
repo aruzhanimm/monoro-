@@ -3,7 +3,7 @@ import { one, run, now, j, logActivity } from '../db.ts'
 import { HttpError, rateLimit } from '../auth.ts'
 import { resolvePerson } from '../access.ts'
 import { config } from '../config.ts'
-import { ask } from '../ai/assistant.ts'
+import { ask, assistantProvider } from '../ai/assistant.ts'
 import { aiEnabled, transcribe, speak } from '../ai/openai.ts'
 import { asLang } from '../i18n.ts'
 import { getPrefs, savePrefs } from '../prefs.ts'
@@ -22,7 +22,16 @@ function decodeDataUrl(d: string, kinds: RegExp) {
 }
 
 assistantRouter.get('/status', (_req, res) => {
-  res.json({ ai: aiEnabled(), chatModel: config.chatModel, sttModel: config.sttModel, ttsModel: config.ttsModel, visionModel: config.visionModel })
+  const provider = assistantProvider()
+  res.json({
+    ai: provider !== 'basic',
+    provider,
+    stt: aiEnabled(),
+    chatModel: provider === 'gemini' ? config.geminiModel : config.chatModel,
+    visionModel: provider === 'gemini' ? config.geminiModel : config.visionModel,
+    sttModel: config.sttModel,
+    ttsModel: config.ttsModel,
+  })
 })
 
 /** Main entry: text and/or recorded audio and/or a camera photo. */

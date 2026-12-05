@@ -23,6 +23,8 @@ export const config = {
   secret: persistentSecret(),
   publicUrl: (process.env.PUBLIC_URL || 'http://localhost:5173').replace(/\/$/, ''),
   openaiKey: process.env.OPENAI_API_KEY || '',
+  geminiKey: process.env.GEMINI_API_KEY || '',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   chatModel: process.env.OPENAI_CHAT_MODEL || 'gpt-4.1-mini',
   visionModel: process.env.OPENAI_VISION_MODEL || process.env.OPENAI_CHAT_MODEL || 'gpt-4.1-mini',
   sttModel: process.env.OPENAI_STT_MODEL || 'gpt-4o-mini-transcribe',

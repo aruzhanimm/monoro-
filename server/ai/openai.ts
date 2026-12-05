@@ -37,14 +37,17 @@ export type ChatMessage =
   | { role: 'system' | 'user' | 'assistant'; content: any; tool_calls?: any[] }
   | { role: 'tool'; tool_call_id: string; content: string }
 
-export async function chat(body: { model?: string; messages: ChatMessage[]; tools?: any[]; temperature?: number; max_tokens?: number; tool_choice?: any }) {
+export type ChatRequest = { model?: string; messages: ChatMessage[]; tools?: any[]; temperature?: number; max_tokens?: number; tool_choice?: any }
+export type ChatReply = { role: 'assistant'; content: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] }
+
+export async function chat(body: ChatRequest): Promise<ChatReply> {
   const r = await call('/chat/completions', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ model: body.model || config.chatModel, temperature: 0.3, max_tokens: 400, ...body }),
   })
   const data = (await r.json()) as any
-  return data.choices[0].message as { role: 'assistant'; content: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] }
+  return data.choices[0].message as ChatReply
 }
 
 export async function transcribe(audio: Buffer, mime: string, opts: { language?: string; prompt?: string }) {
