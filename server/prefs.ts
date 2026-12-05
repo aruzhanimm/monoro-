@@ -88,7 +88,7 @@ export function sanitizePrefs(patch: Record<string, any>): Partial<Prefs> {
     else if (k === 'theme') out[k] = 'lavender'
     else if (k === 'companion') out[k] = v === 'arman' ? 'arman' : 'aya'
     else if (k === 'mascotName') out[k] = v ? String(v).slice(0, 24) : null
-    else if (k === 'sections') out[k] = Array.isArray(v) ? v.filter((s) => ['home', 'day', 'family', 'memories', 'profile'].includes(s)) : DEFAULT_PREFS.sections
+    else if (k === 'sections') out[k] = Array.isArray(v) ? v.filter((s) => ['home', 'day', 'family', 'memories', 'games', 'profile'].includes(s)) : DEFAULT_PREFS.sections
     else out[k] = v
   }
   if (out.sections && !out.sections.includes('home')) out.sections.unshift('home')

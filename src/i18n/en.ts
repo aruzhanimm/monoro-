@@ -57,7 +57,7 @@ const en = {
     scheduled: 'Planned', pending: 'Waiting for confirmation', done: 'Done', snoozed: 'Postponed', needs_help: 'Needs help', missed: 'Not confirmed in time',
     caregiver_confirmed: 'Confirmed by family', cancelled: 'Cancelled', planned: 'Planned', confirmed: 'Confirmed',
   },
-  nav: { home: 'Home', day: 'My day', family: 'Family', profile: 'Profile', memories: 'Memories', help: 'Help' },
+  nav: { games: 'Games', home: 'Home', day: 'My day', family: 'Family', profile: 'Profile', memories: 'Memories', help: 'Help' },
   partOfDay: { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening', night: 'Good night' },
   dayPart: { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Night' },
   home: {
@@ -94,6 +94,17 @@ const en = {
     confirmTask: 'Yes, it’s done', reminderCreated: 'Reminder created', showMember: 'Open card', voiceFallback: 'Showing text (voice unavailable)', safety: 'Safety answer',
   },
   routine: { title: 'Step by step', stepOf: 'Step {n} of {total}', next: 'Done', finish: 'All done!', finishBody: 'Great job. Everything is ready.', listen: 'Listen', restart: 'Start again', empty: 'No guides yet.' },
+  games: {
+    title: 'Memory games', subtitle: 'A few gentle minutes to train your memory', homeCard: 'Memory games', homeCardDesc: 'Cards, pairs and a little fun', calm: 'No rush — take your time.',
+    pairs: 'Find the pair', pairsDesc: 'Remember the cards, then find the matching pairs', where: 'Where was it?', whereDesc: 'Remember where each picture is hiding',
+    order: 'Repeat the order', orderDesc: 'Watch the cards light up, then repeat them',
+    level: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', cards: '{n} cards', theme: 'Pictures',
+    themes: { fruits: 'Fruits', animals: 'Animals', home: 'At home', family: 'My family' }, familyNeedPhotos: 'Add photos of at least 2 family members to play with them',
+    ready: 'I’m ready', start: 'Start', remember: 'Remember the cards', findPairs: 'Find the pairs', pairsFound: '{n} of {total} pairs', moves: 'Moves: {n}', hint: 'Peek', again: 'Play again',
+    otherGames: 'Other games', match: 'A pair!', doneTitle: 'Well done, {name}!', doneBody: 'You found all the pairs in {moves} moves.', best: 'Your best: {n} moves',
+    whereQ: 'Where was this one?', correct: 'That’s right!', wasHere: 'It was here', round: 'Round {n} of {total}', next: 'Next', whereDone: 'You remembered {n} of {total}.',
+    watch: 'Watch carefully…', yourTurn: 'Your turn — repeat the order', orderLevel: 'Length: {n}', orderOops: 'Almost! Let’s watch once more.', orderDone: 'You remembered a sequence of {n} cards.', orderBest: 'Your best: {n}',
+  },
   profile: {
     appDisclaimer: 'Memoro supports daily life. It is not a medical device and does not replace professional care.',
     title: 'Profile', settings: 'My settings', textSize: 'Text size', theme: 'Colour theme', contrast: 'High contrast', motion: 'Animations', motionDesc: 'Turn off if movement is distracting',

@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { NavLink, Route, Routes, useLocation, Navigate } from 'react-router-dom'
-import { Home as HomeIcon, CalendarCheck, Users, UserRound, BookHeart } from 'lucide-react'
+import { Home as HomeIcon, CalendarCheck, Users, UserRound, BookHeart, Puzzle } from 'lucide-react'
 import { useEffect } from 'react'
 import { useAuth } from '../../lib/auth'
 import { useRealtime } from '../../lib/realtime'
@@ -15,12 +15,14 @@ import { ReminderPage } from './Reminder'
 import { EventPage } from './EventPage'
 import { RoutinePage } from './Routine'
 import { Profile } from './Profile'
+import { Games } from './Games'
 
 const NAV = {
   home: { icon: HomeIcon, to: '/p/home' },
   day: { icon: CalendarCheck, to: '/p/day' },
   family: { icon: Users, to: '/p/family' },
   memories: { icon: BookHeart, to: '/p/memories' },
+  games: { icon: Puzzle, to: '/p/games' },
   profile: { icon: UserRound, to: '/p/profile' },
 } as const
 
@@ -31,7 +33,7 @@ export default function PersonApp() {
   const prefs = user!.prefs
   // Supported mode keeps profile reachable via a small gear on Home only; others get a bottom bar.
   const sections = (prefs.sections?.length ? prefs.sections : ['home']).filter((s) => s in NAV) as (keyof typeof NAV)[]
-  const fullscreen = /^\/p\/(reminder|assistant|routine)/.test(loc.pathname)
+  const fullscreen = /^\/p\/(reminder|assistant|routine|games\/)/.test(loc.pathname)
   const showNav = !fullscreen && sections.length > 1
   const big = prefs.mode !== 'independent'
   usePendingReminderFallback()
@@ -55,6 +57,7 @@ export default function PersonApp() {
             <Route path="event/:id" element={<EventPage />} />
             <Route path="routine/:id" element={<RoutinePage />} />
             <Route path="profile" element={<Profile />} />
+            <Route path="games/*" element={<Games />} />
             <Route path="*" element={<Navigate to="/p/home" replace />} />
           </Routes>
         </motion.div>

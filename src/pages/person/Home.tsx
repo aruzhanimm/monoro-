@@ -9,6 +9,7 @@ import { Card, Skeleton, ErrorState, IconBubble, cx } from '../../components/ui'
 import { Avatar } from '../../components/People'
 import { DayClock, HelperBubble, VisitCard, TaskCard, TalkButton, ContactButton, ListenButton } from './parts'
 import type { Occurrence, Today } from '../../lib/types'
+import { GamesEntry } from './Games'
 
 function pickNext(d?: Today): Occurrence | undefined {
   if (!d) return
@@ -139,6 +140,7 @@ function IndependentHome() {
           </div>
         </div>
       )}
+      {!user!.prefs.sections?.includes('games') && <GamesEntry />}
       <ContactButton />
     </div>
   )
@@ -170,6 +172,7 @@ function AssistedHome() {
       )}
       {next && visit && <VisitCard ev={visit} big />}
       {user!.prefs.voiceEnabled && <TalkButton big />}
+      {!user!.prefs.sections?.includes('games') && <GamesEntry big />}
       <ContactButton big />
     </div>
   )
@@ -213,6 +216,7 @@ function SupportedHome() {
         ))}
       </div>
       {user!.prefs.voiceEnabled && <TalkButton big />}
+      {!user!.prefs.sections?.includes('games') && <GamesEntry big />}
       <ContactButton big />
     </div>
   )
