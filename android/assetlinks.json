@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "kz.esim.memoro",
+        "sha256_cert_fingerprints": ["9F:33:31:54:33:72:B8:79:5A:77:6F:BD:F1:57:30:DC:7B:4F:3D:87:32:CC:7E:A3:E0:DC:EB:46:49:E1:20:C3"]
+      }
+    }]

@@ -27,6 +27,20 @@ app.use((_req, res, next) => {
 })
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, ai: aiEnabled(), time: Date.now() }))
+// Digital Asset Links: lets the Android APK (Trusted Web Activity) open full-screen without a URL bar.
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+  const f = resolve('android/assetlinks.json')
+  if (!existsSync(f)) return res.status(404).json([])
+  res.type('application/json').sendFile(f)
+})
+// Android package for sideloading during the demo (built with PWABuilder from this deployment's URL).
+app.get('/download/esim-ai.apk', (_req, res) => {
+  const f = resolve('android/ESIM-AI.apk')
+  if (!existsSync(f)) return res.status(404).send('APK not built yet')
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive')
+  res.setHeader('Content-Disposition', 'attachment; filename="ESIM-AI.apk"')
+  res.sendFile(f)
+})
 app.use('/api/auth', authRouter)
 app.use('/api/demo', demoRouter)
 app.use('/api', publicDataRouter)

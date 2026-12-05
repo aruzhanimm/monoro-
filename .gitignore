@@ -7,3 +7,6 @@ data/*
 data-prod
 .claude
 *.log
+android/*.apk
+android/*.aab
+android/*.keystore
