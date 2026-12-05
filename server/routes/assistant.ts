@@ -41,7 +41,7 @@ assistantRouter.post('/ask', async (req, res) => {
     const names = all<any>('SELECT name FROM family_members WHERE person_id = ?', u.id).map((m) => m.name).join(', ')
     const lang = asLang(b.lang || u.language)
     try {
-      transcript = (await transcribe(buf, mime, { language: b.strictLang ? lang : undefined, prompt: `ESIM. ${names}.` })).trim()
+      transcript = (await transcribe(buf, mime, { language: b.strictLang ? lang : undefined, prompt: `Memoro. ${names}.` })).trim()
     } catch (e: any) {
       console.warn('[stt]', e.message)
       throw new HttpError(502, 'stt_failed')

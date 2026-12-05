@@ -141,7 +141,7 @@ export default function CaregiverApp() {
           </button>
         </div>
       </nav>
-      <Sheet open={more} onClose={() => setMore(false)} title="ESIM AI">
+      <Sheet open={more} onClose={() => setMore(false)} title={t('brand.name')}>
         <div className="grid grid-cols-2 gap-2">
           {NAV.slice(4).map(({ key, to, icon: Icon }) => (
             <button key={key} onClick={() => { setMore(false); nav(to) }} className="card p-4 flex flex-col items-start gap-2 font-extrabold">

@@ -152,7 +152,7 @@ export function Profile() {
       >
         {!user!.isDemo && <input className="field" type="password" placeholder={t('profile.password')} value={pw} onChange={(e) => setPw(e.target.value)} />}
       </Confirm>
-      <div className="text-center text-xs text-muted">ESIM AI · {lang.toUpperCase()} · {t('welcome.notMedical')}</div>
+      <div className="text-center text-xs text-muted">{t('brand.name')} · {lang.toUpperCase()} · {t('profile.appDisclaimer')}</div>
     </div>
   )
 }

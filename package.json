@@ -1,8 +1,8 @@
 {
-  "name": "esim-ai",
+  "name": "memoro",
   "version": "1.0.0",
   "private": true,
-  "description": "ESIM AI — personal memory & daily-life companion for people living with dementia and their families (PWA)",
+  "description": "Memoro — personal memory & daily-life companion for people living with dementia and their families (PWA)",
   "type": "module",
   "engines": {
     "node": ">=22.18"

@@ -32,7 +32,7 @@ const S = {
   task_help: { ru: '{name}: нужна помощь — «{title}»', en: '{name} needs help with "{title}"', kk: '{name}: көмек керек — «{title}»' },
   device_title: { ru: 'Сигнал устройства: {device}', en: 'Device signal: {device}', kk: 'Құрылғы сигналы: {device}' },
   demo_prefix: { ru: '[ДЕМО] ', en: '[DEMO] ', kk: '[ДЕМО] ' },
-  test_title: { ru: 'Тестовое уведомление ESIM AI', en: 'ESIM AI test notification', kk: 'ESIM AI сынақ хабарламасы' },
+  test_title: { ru: 'Тестовое уведомление Memoro', en: 'Memoro test notification', kk: 'Memoro сынақ хабарламасы' },
   test_body: { ru: 'Уведомления работают на этом устройстве.', en: 'Notifications work on this device.', kk: 'Хабарламалар осы құрылғыда жұмыс істейді.' },
   connect_title: { ru: '{name} хочет подключиться', en: '{name} wants to connect', kk: '{name} қосылғысы келеді' },
   connect_body: { ru: 'Откройте приложение, чтобы разрешить или отклонить.', en: 'Open the app to allow or decline.', kk: 'Рұқсат беру не бас тарту үшін қолданбаны ашыңыз.' },

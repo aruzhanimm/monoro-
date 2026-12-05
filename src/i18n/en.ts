@@ -1,5 +1,5 @@
 const en = {
-  brand: { name: 'ESIM AI', tagline: 'A gentle memory companion for every day', mascot: 'Memoro' },
+  brand: { name: 'Memoro', mascot: 'Memoro' },
   lang: { kk: 'Қазақша', ru: 'Русский', en: 'English', label: 'Language' },
   common: {
     continue: 'Continue', back: 'Back', skip: 'Skip for now', save: 'Save', saved: 'Saved', cancel: 'Cancel', close: 'Close', delete: 'Delete',
@@ -10,6 +10,7 @@ const en = {
     empty: 'Nothing here yet', choose: 'Choose', search: 'Search', copy: 'Copy', copied: 'Copied', preview: 'Preview', apply: 'Apply', all: 'All',
   },
   errors: {
+    demo_disabled: 'The demo is unavailable.',
     invalid_email: 'Please enter a valid email.', weak_password: 'Password must be at least 6 characters.', email_taken: 'This email is already registered.',
     invalid_credentials: 'Email or password is incorrect.', too_many_requests: 'Too many attempts. Please wait a little.', invalid_or_expired_code: 'This code is not valid or has expired.',
     unauthorized: 'Please sign in again.', forbidden: 'You don’t have access to this.', permission_denied: 'Your access level doesn’t allow this.', no_connection: 'Connect to a loved one first.',
@@ -17,18 +18,10 @@ const en = {
     tts_unavailable: 'Voice is not available, showing text.', server_error: 'Server error. Please try again.', network: 'No connection. Please try again.', name_required: 'Please enter a name.',
     title_required: 'Please add a title.', time_required: 'Please choose a time.', too_large: 'The file is too large.', unsupported_type: 'This file type is not supported.',
   },
-  welcome: {
-    hello: 'Hello! I’m Memoro',
-    title: 'Your day, remembered with care',
-    subtitle: 'A calm companion that knows your day, your family and your routines — and keeps loved ones close.',
-    start: 'Get started', login: 'I already have an account', demoTitle: 'Quick demo', demoPerson: 'Demo: I need support', demoCaregiver: 'Demo: I help a loved one',
-    demoNote: 'Fictional family, faster reminders. Clearly marked as demo.',
-    f1: 'Knows today', f1d: 'Date, plans and visits in one calm screen', f2: 'Talks with you', f2d: 'Voice assistant in Kazakh, Russian and English', f3: 'Family together', f3d: 'Relatives plan and get alerts when needed',
-    notMedical: 'ESIM AI supports daily life. It is not a medical device and does not replace professional care.',
-  },
+  demo: { person: 'I need support', caregiver: 'I help a loved one' },
   auth: {
     loginTitle: 'Welcome back', registerTitle: 'Create your account', email: 'Email', password: 'Password', name: 'Your name', login: 'Sign in', register: 'Create account',
-    noAccount: 'New here? Create an account', haveAccount: 'Already have an account? Sign in', rolesTitle: 'How will you use ESIM AI?', rolePerson: 'I need support',
+    noAccount: 'New here? Create an account', haveAccount: 'Already have an account? Sign in', rolesTitle: 'How will you use Memoro?', rolePerson: 'I need support',
     rolePersonDesc: 'Reminders, my day, my family and a friendly voice helper.', roleCaregiver: 'I help a loved one', roleCaregiverDesc: 'Plan the day, add family cards and get notified when needed.',
     phone: 'Phone', relation: 'Who are you to them?', logout: 'Sign out', passwordHint: 'At least 6 characters',
   },
@@ -47,7 +40,7 @@ const en = {
     companionTitle: 'Who would you like to help you?', companionNote: 'They will greet you and remind you about plans.',
     mascotName: 'Give your helper a name', contactTitle: 'Someone you trust', contactNote: 'Optional. We’ll show this person on the help button.', contactName: 'Name', contactPhone: 'Phone',
     doneTitle: 'All set, {name}!', doneBody: 'Next: invite a family member so they can help set up your day.', finish: 'Open my day',
-    cgTitle: 'Tell us about you', cgConnect: 'Connect to your loved one', cgConnectBody: 'Ask them to open ESIM AI → Profile → “Invite family” and tell you the 6-letter code. Or scan their QR code with your camera.',
+    cgTitle: 'Tell us about you', cgConnect: 'Connect to your loved one', cgConnectBody: 'Ask them to open Memoro → Profile → “Invite family” and tell you the 6-letter code. Or scan their QR code with your camera.',
     code: 'Invitation code', connect: 'Connect', waiting: 'Waiting for {name} to approve…', waitingBody: 'For safety, they need to tap “Allow” on their phone.', connected: 'Connected!',
     assisted: 'Helping someone set up? You can fill this in together — the person stays in control of their account.',
   },
@@ -102,11 +95,12 @@ const en = {
   },
   routine: { title: 'Step by step', stepOf: 'Step {n} of {total}', next: 'Done', finish: 'All done!', finishBody: 'Great job. Everything is ready.', listen: 'Listen', restart: 'Start again', empty: 'No guides yet.' },
   profile: {
+    appDisclaimer: 'Memoro supports daily life. It is not a medical device and does not replace professional care.',
     title: 'Profile', settings: 'My settings', textSize: 'Text size', theme: 'Colour theme', contrast: 'High contrast', motion: 'Animations', motionDesc: 'Turn off if movement is distracting',
     voice: 'Voice', voiceOn: 'Read answers aloud', speed: 'Speaking speed', volume: 'Volume', companion: 'My helper', mascotName: 'Helper name', mascotColor: 'Helper colour',
     accessory: 'Accessory', mode: 'Support profile', address: 'How I’m called', family: 'Family access', invite: 'Invite family', inviteBody: 'Show this code or QR to your relative. It works for 30 minutes and once only.',
     expires: 'Valid until {time}', pending: 'Wants to connect', allow: 'Allow', decline: 'Decline', revoke: 'Remove access', revokeConfirm: 'Remove {name}’s access to your data?',
-    notifications: 'Notifications', privacy: 'Privacy', adaptive: 'Help improve my settings', adaptiveDesc: 'Lets ESIM notice what is easy or hard and suggest changes. Nothing changes without your OK.',
+    notifications: 'Notifications', privacy: 'Privacy', adaptive: 'Help improve my settings', adaptiveDesc: 'Lets Memoro notice what is easy or hard and suggest changes. Nothing changes without your OK.',
     deleteAccount: 'Delete my account and data', deleteConfirm: 'This permanently deletes your account, family cards, memories and history.', password: 'Enter password to confirm',
     suggestions: 'Suggestions for you', accept: 'Apply', dismiss: 'Not now', modeChangeConfirm: 'This will change how your screens look. Continue?', privateNotif: 'Hide details on lock screen',
     connectedFamily: 'Connected family', noFamily: 'No family connected yet.',
@@ -130,7 +124,7 @@ const en = {
     title: 'Notifications on this device', supported: 'Web Push supported', unsupported: 'This browser can’t receive push notifications', permission: 'Permission',
     granted: 'Allowed', denied: 'Blocked', default: 'Not asked yet', installed: 'Installed on home screen', notInstalled: 'Not installed', subscription: 'Push subscription', active: 'Active', inactive: 'Not active',
     enable: 'Turn on notifications', test: 'Send a test notification', testSent: 'Test sent: {n} device(s) accepted.', testNone: 'No active subscription on any device.',
-    iosHint: 'On iPhone: tap Share → “Add to Home Screen”, open ESIM AI from the icon, then turn on notifications here.', deniedHint: 'Notifications are blocked. Allow them in the browser’s site settings.',
+    iosHint: 'On iPhone: tap Share → “Add to Home Screen”, open Memoro from the icon, then turn on notifications here.', deniedHint: 'Notifications are blocked. Allow them in the browser’s site settings.',
     fallback: 'If push is not available, reminders still appear inside the app and family is alerted on their devices.', install: 'Install app', why: 'Reminders arrive even when the app is closed.',
   },
   cg: {
@@ -162,7 +156,7 @@ const en = {
     photo: 'Photo', voice: 'Voice message', record: 'Record', recording: 'Recording… tap to stop', recorded: 'Recorded', replace: 'Replace', voiceText: 'Text of the message (shown and read aloud)',
     deleteConfirm: 'Delete this family card?', members: 'Family cards', memories: 'Memories', newMemory: 'New memory', memTitle: 'Event', memWhen: 'Date or period', memDesc: 'Story',
     memPeople: 'Who was there', memSortDate: 'Approximate date (for ordering)', uploadPhoto: 'Upload photo', routines: 'Step-by-step guides', newRoutine: 'New guide', steps: 'Steps (one per line)',
-    routineNote: 'Write simple steps yourself. ESIM never generates instructions for medicines, gas or other risky tasks.',
+    routineNote: 'Write simple steps yourself. Memoro never generates instructions for medicines, gas or other risky tasks.',
   },
   notes: { title: 'Send a note', placeholder: 'e.g. “Mum, I’ll call you at 7 pm. Love you!”', sent: 'Note sent', hint: 'Appears big on their home screen and can be read aloud.' },
   support: {
@@ -177,8 +171,8 @@ const en = {
     simulator: 'Event simulator', simulatorNote: 'Demo only. Simulated events are stored separately and always labelled.', addDevice: 'Add device', addSimulated: 'Add simulated device',
     token: 'Device token (shown once)', tokenNote: 'Send events from Home Assistant / MQTT bridge with this token to the URL below.', review: 'Mark reviewed', reviewed: 'Reviewed',
     noDevices: 'No devices connected. Real devices connect via webhook; you can also add simulated ones for a demo.', privacy: 'Camera privacy',
-    privacyBody: 'Cameras never turn on silently. ESIM only analyses single photos the person takes. Remote camera access by family is not available.',
-    available: 'Available', planned: 'Planned', research: 'Research', noEvents: 'No events yet.', signalNote: 'Device signals are unverified and need a human check. ESIM never infers medical events from missing activity.',
+    privacyBody: 'Cameras never turn on silently. Memoro only analyses single photos the person takes. Remote camera access by family is not available.',
+    available: 'Available', planned: 'Planned', research: 'Research', noEvents: 'No events yet.', signalNote: 'Device signals are unverified and need a human check. Memoro never infers medical events from missing activity.',
     kinds: { motion: 'Motion sensor', door: 'Door sensor', smart_plug: 'Smart plug', watch: 'Smart watch', help_button: 'Help button', speaker: 'Smart speaker', camera: 'Home camera', smoke: 'Smoke detector', bed: 'Bed sensor', water_leak: 'Leak sensor' },
     events: {
       motion_detected: 'Motion detected', door_opened: 'Door opened', help_pressed: 'Help button pressed', possible_fall: 'Possible fall (unverified)', smoke_alarm: 'Smoke alarm', plug_on: 'Plug turned on',

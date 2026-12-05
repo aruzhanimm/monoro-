@@ -14,16 +14,21 @@ import { tzNow } from '../../lib/format'
 
 export function AuthShell({ children, back }: { children: React.ReactNode; back?: () => void }) {
   const nav = useNavigate()
+  const { t } = useT()
   return (
     <div className="min-h-dvh bg-bg relative overflow-hidden">
       <Blobs />
       <div className="relative max-w-lg mx-auto px-5 pt-safe pb-safe">
-        <header className="flex items-center justify-between py-4 gap-3">
-          <button onClick={back || (() => nav(-1))} className="w-11 h-11 grid place-items-center rounded-2xl bg-surface hairline" aria-label="back">
+        <header className="grid grid-cols-[auto_1fr] items-center gap-3 py-4 min-[420px]:grid-cols-[auto_1fr_auto]">
+          <button onClick={back || (() => nav(-1))} className="col-start-1 row-start-1 grid size-11 place-items-center rounded-2xl bg-surface hairline" aria-label={t('common.back')}>
             <ArrowLeft size={22} />
           </button>
-          <Logo size={30} />
-          <LangSwitch compact />
+          <div className="col-span-2 col-start-1 row-start-2 justify-self-center min-[420px]:col-span-1 min-[420px]:col-start-2 min-[420px]:row-start-1">
+            <Logo size={30} />
+          </div>
+          <div className="col-start-2 row-start-1 justify-self-end min-[420px]:col-start-3">
+            <LangSwitch compact />
+          </div>
         </header>
         {children}
       </div>
@@ -40,6 +45,8 @@ export function Login() {
   const { t } = useT()
   const nav = useNavigate()
   const [sp] = useSearchParams()
+  const next = sp.get('next')
+  const authSearch = next ? `?next=${encodeURIComponent(next)}` : ''
   const { setSession } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -52,7 +59,6 @@ export function Login() {
     try {
       const r = await api('/auth/login', { body: { email, password } })
       setSession(r.token, r.user)
-      const next = sp.get('next')
       nav(r.user.role === 'caregiver' ? next || '/c/overview' : afterAuth(r.user, next), { replace: true })
     } catch (e: any) {
       setErr(e.code)
@@ -61,7 +67,7 @@ export function Login() {
     }
   }
   return (
-    <AuthShell back={() => nav('/welcome')}>
+    <AuthShell back={() => nav(`/welcome${authSearch}`)}>
       <motion.form onSubmit={submit} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="card p-6 mt-4 flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <Mascot size={64} state="greeting" />
@@ -77,7 +83,7 @@ export function Login() {
         <Button size="lg" full loading={busy} type="submit">
           {t('auth.login')}
         </Button>
-        <Link to={`/register${sp.get('next') ? `?next=${encodeURIComponent(sp.get('next')!)}` : ''}`} className="text-center font-bold text-primary">
+        <Link to={`/register${authSearch}`} className="text-center font-bold text-primary">
           {t('auth.noAccount')}
         </Link>
       </motion.form>
@@ -91,8 +97,10 @@ export function Register() {
   const { t, lang } = useT()
   const nav = useNavigate()
   const [sp] = useSearchParams()
+  const next = sp.get('next')
+  const authSearch = next ? `?next=${encodeURIComponent(next)}` : ''
   const { setSession } = useAuth()
-  const [role, setRole] = useState<'person' | 'caregiver' | null>((sp.get('role') as any) || (sp.get('next')?.startsWith('/join') ? 'caregiver' : null))
+  const [role, setRole] = useState<'person' | 'caregiver' | null>((sp.get('role') as any) || (next?.startsWith('/join') ? 'caregiver' : null))
   const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', relation: 'daughter' })
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -105,7 +113,7 @@ export function Register() {
     try {
       const r = await api('/auth/register', { body: { ...form, role, language: lang, timezone: tzNow() } })
       setSession(r.token, r.user)
-      nav(afterAuth(r.user, sp.get('next')), { replace: true })
+      nav(afterAuth(r.user, next), { replace: true })
     } catch (e: any) {
       setErr(e.code)
     } finally {
@@ -114,7 +122,7 @@ export function Register() {
   }
 
   return (
-    <AuthShell back={() => (role ? setRole(null) : nav('/welcome'))}>
+    <AuthShell back={() => (role ? setRole(null) : nav(`/welcome${authSearch}`))}>
       <AnimatePresence mode="wait">
         {!role ? (
           <motion.div key="roles" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="mt-4">
@@ -180,7 +188,7 @@ export function Register() {
             <Button size="lg" full loading={busy} type="submit">
               {t('auth.register')}
             </Button>
-            <Link to="/login" className="text-center font-bold text-primary">
+            <Link to={`/login${authSearch}`} className="text-center font-bold text-primary">
               {t('auth.haveAccount')}
             </Link>
           </motion.form>

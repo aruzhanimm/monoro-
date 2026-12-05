@@ -1,6 +1,6 @@
 {
-  "name": "ESIM AI — memory companion",
-  "short_name": "ESIM AI",
+  "name": "Memoro",
+  "short_name": "Memoro",
   "description": "A gentle memory companion for people living with dementia and their families.",
   "id": "/",
   "start_url": "/?source=pwa",

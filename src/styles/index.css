@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* ============ ESIM AI design tokens ============
+/* ============ Memoro design tokens ============
    Warm cream base, sage/mint primary, lavender, peach, sky, sun accents.
    Every theme only remaps tokens — components never hardcode colours. */
 :root {

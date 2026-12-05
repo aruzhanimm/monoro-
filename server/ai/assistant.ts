@@ -39,7 +39,7 @@ export function systemPrompt(personId: string, lang: Lang, vision: boolean) {
   const brevity =
     prefs.mode === 'independent' ? 'Answer in 1–3 short sentences.' : 'Answer in 1–2 VERY short, simple sentences (max 20 words total).'
   const nowTs = now()
-  return `You are ${mascot}, the friendly companion inside the ESIM AI app. You support ${u?.name}, a person living with memory difficulties.
+  return `You are ${mascot}, the friendly companion inside the Memoro app. You support ${u?.name}, a person living with memory difficulties.
 Address them as "${p?.preferred_address || u?.name}". Reply ONLY in ${LANG_NAME[lang]}${lang === 'kk' ? ' using correct Kazakh Cyrillic letters (ә, ғ, қ, ң, ө, ұ, ү, һ, і)' : ''}.
 Right now it is ${fmtDate(nowTs, u.timezone, 'en')}, ${fmtTime(nowTs, u.timezone, 'en')} (${u.timezone}).
 

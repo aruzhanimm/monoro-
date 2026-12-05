@@ -21,7 +21,7 @@ const CaregiverApp = lazy(() => import('./pages/caregiver/CaregiverApp'))
 function Guard({ role, children }: { role: 'person' | 'caregiver'; children: ReactNode }) {
   const { user, ready } = useAuth()
   const loc = useLocation()
-  if (!ready) return <Splash still />
+  if (!ready) return <Splash />
   if (!user) return <Navigate to={`/welcome?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />
   if (user.role !== role) return <Navigate to={user.role === 'person' ? '/p/home' : '/c/overview'} replace />
   if (role === 'person' && !user.profile?.onboardingDone && !loc.pathname.startsWith('/onboarding')) return <Navigate to="/onboarding" replace />
@@ -30,8 +30,8 @@ function Guard({ role, children }: { role: 'person' | 'caregiver'; children: Rea
 
 function Root() {
   const { user, ready } = useAuth()
-  if (!ready) return <Splash still />
-  if (!user) return <Splash />
+  if (!ready) return <Splash />
+  if (!user) return <Welcome />
   if (user.role === 'person') return <Navigate to={user.profile?.onboardingDone ? '/p/home' : '/onboarding'} replace />
   return <Navigate to="/c/overview" replace />
 }
@@ -69,7 +69,7 @@ export default function App() {
   }, [user?.id])
   return (
     <MotionConfig reducedMotion={isPerson && user?.prefs.reduceMotion ? 'always' : 'user'}>
-      <Suspense fallback={<Splash still />}>
+      <Suspense fallback={<Splash />}>
         <Routes>
           <Route path="/" element={<Root />} />
           <Route path="/welcome" element={<Welcome />} />

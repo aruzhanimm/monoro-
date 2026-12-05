@@ -1,3 +1,5 @@
+import { useT } from '../i18n'
+
 export function LogoMark({ size = 40 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
@@ -19,13 +21,13 @@ export function LogoMark({ size = 40 }: { size?: number }) {
   )
 }
 
-export function Logo({ size = 36, tag = true }: { size?: number; tag?: boolean }) {
+export function Logo({ size = 36 }: { size?: number }) {
+  const { t } = useT()
   return (
     <div className="flex items-center gap-2.5 select-none">
       <LogoMark size={size} />
       <div className="font-display font-bold text-[1.35rem] leading-none tracking-tight text-ink">
-        ESIM
-        {tag && <span className="ml-1.5 align-middle text-[0.62rem] font-sans font-black px-1.5 py-0.5 rounded-md bg-primary text-primary-ink">AI</span>}
+        {t('brand.name')}
       </div>
     </div>
   )

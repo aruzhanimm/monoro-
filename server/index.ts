@@ -85,7 +85,7 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 
 if (process.env.NO_LISTEN !== '1') {
   app.listen(config.port, () => {
-    console.log(`ESIM AI server on http://localhost:${config.port}  (AI: ${aiEnabled() ? 'OpenAI enabled' : 'basic mode — set OPENAI_API_KEY'})`)
+    console.log(`Memoro server on http://localhost:${config.port}  (AI: ${aiEnabled() ? 'OpenAI enabled' : 'basic mode — set OPENAI_API_KEY'})`)
     startScheduler()
   })
 }

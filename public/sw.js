@@ -1,4 +1,4 @@
-/* ESIM AI service worker: app-shell caching, Web Push, notification actions & deep links. */
+/* Memoro service worker: app-shell caching, Web Push, notification actions & deep links. */
 const VERSION = 'esim-v1'
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge.png', '/icons/icon.svg']
 
@@ -53,9 +53,9 @@ self.addEventListener('push', (e) => {
   try {
     d = e.data ? e.data.json() : {}
   } catch {
-    d = { title: 'ESIM AI', body: e.data ? e.data.text() : '' }
+    d = { title: 'Memoro', body: e.data ? e.data.text() : '' }
   }
-  const title = d.title || 'ESIM AI'
+  const title = d.title || 'Memoro'
   const opts = {
     body: d.body || '',
     icon: '/icons/icon-192.png',

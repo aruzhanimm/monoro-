@@ -10,7 +10,7 @@ import { getPrefs } from '../prefs.ts'
 import { isInQuietHours, localDate, zonedToUtc } from '../time.ts'
 
 /**
- * Smart-home layer — vendor-neutral. Every device speaks to ESIM through one normalized event shape:
+ * Smart-home layer — vendor-neutral. Every device speaks to Memoro through one normalized event shape:
  *   { type, severity?, payload? }  →  POST /api/iot/ingest  (Bearer <device token>)
  * Adapters (Home Assistant automation webhook, MQTT bridge, wearable cloud webhooks) only translate into it.
  */
@@ -38,7 +38,7 @@ export const INTEGRATIONS = [
   { id: 'mqtt', status: 'planned', protocol: 'MQTT bridge → webhook', kinds: ['motion', 'door', 'smart_plug', 'help_button'] },
   { id: 'matter', status: 'research', protocol: 'Matter via Home Assistant', kinds: ['door', 'smart_plug', 'motion'] },
   { id: 'wearables', status: 'planned', protocol: 'Vendor cloud webhooks (watch / fall-detection)', kinds: ['watch'] },
-  { id: 'speakers', status: 'research', protocol: 'Smart speaker skill → ESIM assistant API', kinds: ['speaker'] },
+  { id: 'speakers', status: 'research', protocol: 'Smart speaker skill → Memoro assistant API', kinds: ['speaker'] },
   { id: 'webhook', status: 'available', protocol: 'Generic HTTPS webhook (works today)', kinds: [...DEVICE_KINDS] },
 ]
 

@@ -1,30 +1,10 @@
-import { useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { useNavigate } from 'react-router-dom'
-import { Mascot } from '../components/Mascot'
 import { Logo } from '../components/Logo'
-import { useT } from '../i18n'
 
-export function Splash({ still }: { still?: boolean }) {
-  const nav = useNavigate()
-  const { t } = useT()
-  useEffect(() => {
-    if (still) return
-    const id = setTimeout(() => nav('/welcome', { replace: true }), 1500)
-    return () => clearTimeout(id)
-  }, [still, nav])
+export function Splash() {
   return (
-    <div className="min-h-dvh grid place-items-center bg-bg relative overflow-hidden">
-      <Blobs />
-      <motion.div className="flex flex-col items-center gap-6 relative" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}>
-        <Mascot state={still ? 'idle' : 'greeting'} size={168} />
-        <Logo size={44} />
-        {!still && (
-          <motion.p className="text-muted font-semibold" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
-            {t('brand.tagline')}
-          </motion.p>
-        )}
-      </motion.div>
+    <div className="min-h-dvh grid place-items-center bg-bg">
+      <Logo size={44} />
     </div>
   )
 }
