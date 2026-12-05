@@ -2,7 +2,7 @@
 
 /* ============ Memoro design tokens ============
    Warm cream base, sage/mint primary, lavender, peach, sky, sun accents.
-   Every theme only remaps tokens — components never hardcode colours. */
+   Every theme only remaps tokens вЂ” components never hardcode colours. */
 :root {
   --scale: 1;
   --bg: #f7f3ea;
@@ -38,6 +38,23 @@
   --mascot: #7fd1ae;
   --mascot-2: #4fb48b;
   --mascot-belly: #e9fbf1;
+  --rose-ink: #ffffff;
+  --peach-ink: #4a1d0c;
+  --tone-mint: #2f8a62;
+  --tone-lavender: #5b49c0;
+  --tone-lavender-dark: #3d3270;
+  --tone-peach: #b6512f;
+  --tone-sky: #23679c;
+  --tone-sun: #986c07;
+  --tone-sun-dark: #6b4c05;
+  --tone-rose: #b23a45;
+  --scrim: rgba(20, 24, 22, 0.42);
+  --clock-morning: linear-gradient(135deg, #fff3d9, #ffe2cf);
+  --clock-afternoon: linear-gradient(135deg, #e3f3ff, #e6f7ee);
+  --clock-evening: linear-gradient(135deg, #ffe4d6, #ece4fb);
+  --clock-night: linear-gradient(135deg, #e2e3f7, #d9e6f5);
+  --clock-icon: #e0a83a;
+  --lh: 1.5;
   color-scheme: light;
 }
 [data-theme='lavender'] {
@@ -89,6 +106,76 @@
   --border-w: 2px;
   --shadow: none;
   --shadow-lg: 0 0 0 2px #000;
+  --tone-mint: #0a4d32;
+  --tone-lavender: #2d1f8a;
+  --tone-peach: #7a2f14;
+  --tone-sky: #0b3f6b;
+  --tone-sun: #5c4200;
+  --tone-sun-dark: #3d2b00;
+  --tone-rose: #8a1b26;
+}
+/* Night: warm, low-glare dark palette (easier on the eyes in the evening). */
+[data-theme='night'] {
+  --bg: #17151d;
+  --bg-2: #211e2b;
+  --surface: #232030;
+  --surface-2: #1d1a27;
+  --ink: #f4f0e8;
+  --ink-2: #d6d0c4;
+  --muted: #a8a2b3;
+  --line: #3a3647;
+  --primary: #b0a3f5;
+  --primary-2: #c4baf8;
+  --primary-ink: #17151d;
+  --primary-soft: #302b52;
+  --mint: #5fb995;
+  --mint-soft: #1f3b32;
+  --sage: #7fa584;
+  --lavender: #b0a3f5;
+  --lavender-soft: #2e2951;
+  --peach: #f0a283;
+  --peach-soft: #482b21;
+  --sky: #79b8e6;
+  --sky-soft: #1e3448;
+  --sun: #f2c85e;
+  --sun-soft: #453916;
+  --rose: #ee8790;
+  --rose-soft: #4b2529;
+  --rose-ink: #2a0d10;
+  --peach-ink: #2d1206;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 24px -8px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.45), 0 24px 48px -16px rgba(0, 0, 0, 0.7);
+  --tone-mint: #86dbb6;
+  --tone-lavender: #c6bdfa;
+  --tone-lavender-dark: #d9d3fc;
+  --tone-peach: #f6baa0;
+  --tone-sky: #a2d1f4;
+  --tone-sun: #f4d27c;
+  --tone-sun-dark: #f4d27c;
+  --tone-rose: #f7a9af;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --clock-morning: linear-gradient(135deg, #3b3320, #3a2a26);
+  --clock-afternoon: linear-gradient(135deg, #1f3347, #1f3a32);
+  --clock-evening: linear-gradient(135deg, #432b2a, #2f2850);
+  --clock-night: linear-gradient(135deg, #25264a, #1d3047);
+  --clock-icon: #f2c85e;
+  --mascot-belly: #2a2a3a;
+  color-scheme: dark;
+}
+[data-theme='night'][data-contrast='true'] {
+  --bg: #000000;
+  --bg-2: #101010;
+  --surface: #000000;
+  --surface-2: #0a0a0a;
+  --ink: #ffffff;
+  --ink-2: #f2f2f2;
+  --muted: #d4d4d4;
+  --line: #ffffff;
+  --primary: #ffe066;
+  --primary-2: #ffe066;
+  --primary-soft: #2b2600;
+  --shadow: none;
+  --shadow-lg: 0 0 0 2px #fff;
 }
 [data-mascot='lavender'] { --mascot: #b4a8f0; --mascot-2: #8f7fe0; --mascot-belly: #f3f0ff; }
 [data-mascot='peach'] { --mascot: #f7b596; --mascot-2: #ee8f68; --mascot-belly: #fff1ea; }
@@ -120,8 +207,19 @@
   --color-sun-soft: var(--sun-soft);
   --color-rose: var(--rose);
   --color-rose-soft: var(--rose-soft);
-  --font-sans: 'Nunito', ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Unbounded', 'Nunito', system-ui, sans-serif;
+  --color-rose-ink: var(--rose-ink);
+  --color-peach-ink: var(--peach-ink);
+  --color-tone-mint: var(--tone-mint);
+  --color-tone-lavender: var(--tone-lavender);
+  --color-tone-lavender-dark: var(--tone-lavender-dark);
+  --color-tone-peach: var(--tone-peach);
+  --color-tone-sky: var(--tone-sky);
+  --color-tone-sun: var(--tone-sun);
+  --color-tone-sun-dark: var(--tone-sun-dark);
+  --color-tone-rose: var(--tone-rose);
+  /* One family for every language: Nunito ships Latin, Cyrillic and the Kazakh extension (У™ Т“ Т› ТЈ У© Т± ТЇ Т» С–) in matching design. */
+  --font-sans: 'Nunito Variable', 'Nunito', 'Noto Sans', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+  --font-display: 'Nunito Variable', 'Nunito', 'Noto Sans', 'Segoe UI', Roboto, system-ui, sans-serif;
   --shadow-soft: var(--shadow);
   --shadow-lift: var(--shadow-lg);
   --radius-xl2: 28px;
@@ -129,8 +227,17 @@
 
 html {
   font-size: calc(16px * var(--scale));
+  line-height: var(--lh);
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
+}
+html[lang='kk'] {
+  /* Kazakh words are long: let them wrap cleanly instead of overflowing cards. */
+  overflow-wrap: anywhere;
+  hyphens: manual;
 }
 html,
 body {
@@ -162,7 +269,8 @@ a,
 }
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  letter-spacing: -0.015em;
 }
 .pt-safe {
   padding-top: max(env(safe-area-inset-top), 0px);
@@ -212,7 +320,7 @@ select {
   font: inherit;
   color: inherit;
 }
-/* Keep form fields ≥16px so iOS doesn't zoom on focus */
+/* Keep form fields в‰Ґ16px so iOS doesn't zoom on focus */
 .field {
   width: 100%;
   min-height: 3.25rem;
@@ -232,61 +340,43 @@ select {
   color: var(--muted);
 }
 
-/* ============ Memory games: flip cards ============ */
-.flip-scene {
-  perspective: 900px;
+/* ---------- Display settings (the round button on the left) ---------- */
+html[data-lh='relaxed'] { --lh: 1.7; }
+html[data-lh='loose'] { --lh: 1.95; }
+html[data-lh='relaxed'] .leading-tight,
+html[data-lh='relaxed'] .leading-snug,
+html[data-lh='loose'] .leading-tight,
+html[data-lh='loose'] .leading-snug,
+html[data-lh='relaxed'] .leading-none,
+html[data-lh='loose'] .leading-none { line-height: 1.3; }
+html[data-bold='true'] body { font-weight: 700; }
+html[data-bold='true'] .font-normal,
+html[data-bold='true'] .font-medium,
+html[data-bold='true'] .font-semibold { font-weight: 800; }
+html[data-bold='true'] .font-bold,
+html[data-bold='true'] .font-extrabold { font-weight: 900; }
+html[data-targets='big'] :is(button, [role='button'], select, a.card, summary):not([data-compact]) {
+  min-height: 3.5rem;
+  min-width: 3.5rem;
 }
-.flip-inner {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.25, 1.15);
-}
-.flip-inner.is-up {
-  transform: rotateY(180deg);
-}
-.flip-face {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  border-radius: clamp(14px, 18%, 24px);
-  overflow: hidden;
-}
-.flip-front {
-  transform: rotateY(180deg);
-}
-.card-back {
-  background:
-    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.35) 0 12%, transparent 13%),
-    radial-gradient(color-mix(in oklab, white 22%, transparent) 1.5px, transparent 1.6px) 0 0 / 14px 14px,
-    linear-gradient(145deg, var(--primary-2), var(--primary));
-  box-shadow: inset 0 0 0 3px color-mix(in oklab, white 30%, transparent), var(--shadow);
-}
-.card-front {
-  background: linear-gradient(160deg, var(--surface), var(--surface-2));
-  border: var(--border-w) solid var(--line);
-  box-shadow: var(--shadow);
-}
-.card-front.is-matched {
-  background: linear-gradient(160deg, var(--surface), var(--mint-soft));
-  border-color: var(--mint);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--mint) 55%, transparent), var(--shadow);
-}
-.card-front.is-wrong {
-  border-color: var(--rose);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--rose) 45%, transparent), var(--shadow);
-}
-.card-front.is-target {
-  border-color: var(--sun);
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--sun) 65%, transparent), var(--shadow);
-}
-@keyframes wiggle {
+html[data-targets='big'] .field { min-height: 3.75rem; }
+
+.clock-card { color: var(--ink); }
+.clock-card[data-pod='morning'] { background: var(--clock-morning); }
+.clock-card[data-pod='afternoon'] { background: var(--clock-afternoon); }
+.clock-card[data-pod='evening'] { background: var(--clock-evening); }
+.clock-card[data-pod='night'] { background: var(--clock-night); }
+::selection { background: color-mix(in oklab, var(--primary) 30%, transparent); }
+
+@keyframes shake {
   0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-5px); }
-  75% { transform: translateX(5px); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
 }
-.wiggle {
-  animation: wiggle 0.32s ease-in-out 2;
-}
+.shake { animation: shake 0.42s ease-in-out; }
+
+.dock-btn { transform: translateX(-34%); }
+.dock-btn:hover, .dock-btn:focus-visible { transform: translateX(0); }
+@media (pointer: coarse) { .dock-btn { transform: translateX(-30%); } }
