@@ -14,9 +14,9 @@ import { demoRouter } from './routes/demo.ts'
 import { addClient } from './realtime.ts'
 import { startScheduler } from './engine/reminders.ts'
 import { aiEnabled } from './ai/openai.ts'
-import { upgradeDemoPortraits } from './seed/demo.ts'
+import { upgradeDemoPhotos } from './seed/demo.ts'
 
-if (config.demoEnabled) upgradeDemoPortraits()
+if (config.demoEnabled) upgradeDemoPhotos()
 
 export const app = express()
 app.disable('x-powered-by')

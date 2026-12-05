@@ -18,17 +18,17 @@ type L3 = Record<Lang, string>
 const L = (ru: string, en: string, kk: string): L3 => ({ ru, en, kk })
 
 const legacyAvatar = (options: Record<string, string | number | boolean>) => `illu:avatar:${JSON.stringify(options)}`
-const portrait = (name: string) => `/assets/demo-family/${name}.webp`
+const demoPhoto = (name: string) => `/assets/demo-family/${name}.webp`
 
 const BIBIGUL = {
-  photo: portrait('bibigul'),
+  photo: demoPhoto('bibigul'),
   legacyPhoto: legacyAvatar({ g: 'f', age: 'senior', skin: 1, hair: 'scarf', hairColor: '#8a7a6e', bg: 'mint', glasses: true }),
 }
 
 const PEOPLE = [
   {
     key: 'aigul', name: L('Айгуль', 'Aigul', 'Айгүл'), relation: 'daughter', phone: '+70000000001',
-    photo: portrait('aigul'),
+    photo: demoPhoto('aigul'),
     legacyPhoto: legacyAvatar({ g: 'f', age: 'adult', skin: 2, hair: 'long', hairColor: '#2b1d16', bg: 'peach', earrings: true }),
     description: L('Ваша дочь. Работает учителем в школе. Часто приходит к вам по субботам.', 'Your daughter. She works as a school teacher and often visits you on Saturdays.', 'Қызыңыз. Мектепте мұғалім болып істейді. Сенбі күндері жиі келеді.'),
     important: L('Живёт в 15 минутах от вас. Звоните ей в любое время.', 'Lives 15 minutes away. You can call her any time.', 'Сізден 15 минуттық жерде тұрады. Кез келген уақытта қоңырау шалыңыз.'),
@@ -36,28 +36,28 @@ const PEOPLE = [
   },
   {
     key: 'erlan', name: L('Ерлан', 'Erlan', 'Ерлан'), relation: 'son', phone: '+70000000002',
-    photo: portrait('erlan'),
+    photo: demoPhoto('erlan'),
     legacyPhoto: legacyAvatar({ g: 'm', age: 'adult', skin: 2, hair: 'short', hairColor: '#1d1410', bg: 'sky', beard: true }),
     description: L('Ваш сын. Инженер, живёт в Астане. Звонит вам по воскресеньям вечером.', 'Your son. An engineer who lives in Astana. He calls you on Sunday evenings.', 'Ұлыңыз. Инженер, Астанада тұрады. Жексенбі кеші қоңырау шалады.'),
     important: L('Можно звонить вечером после 18:00.', 'Best to call in the evening after 6 pm.', 'Кешкі 18:00-ден кейін қоңырау шалған дұрыс.'),
   },
   {
     key: 'alina', name: L('Алина', 'Alina', 'Алина'), relation: 'granddaughter', phone: '+70000000003',
-    photo: portrait('alina'),
+    photo: demoPhoto('alina'),
     legacyPhoto: legacyAvatar({ g: 'f', age: 'young', skin: 1, hair: 'pony', hairColor: '#4a2e1f', bg: 'lavender' }),
     description: L('Ваша внучка, дочь Айгуль. Учится в университете на дизайнера.', 'Your granddaughter, Aigul’s daughter. She studies design at university.', 'Немереңіз, Айгүлдің қызы. Университетте дизайнер мамандығында оқиды.'),
     important: L('Любит, когда вы рассказываете истории о молодости.', 'She loves hearing your stories about when you were young.', 'Жастық шағыңыз туралы әңгімелерді тыңдағанды жақсы көреді.'),
   },
   {
     key: 'timur', name: L('Тимур', 'Timur', 'Тимур'), relation: 'grandson', phone: null,
-    photo: portrait('timur'),
+    photo: demoPhoto('timur'),
     legacyPhoto: legacyAvatar({ g: 'm', age: 'child', skin: 2, hair: 'short', hairColor: '#2b1d16', bg: 'mint' }),
     description: L('Ваш внук, сын Ерлана. Ему 10 лет, он играет в футбол.', 'Your grandson, Erlan’s son. He is 10 and plays football.', 'Немереңіз, Ерланның ұлы. 10 жаста, футбол ойнайды.'),
     important: L('', '', ''),
   },
   {
     key: 'sara', name: L('Сара', 'Sara', 'Сара'), relation: 'neighbor', phone: '+70000000005',
-    photo: portrait('sara'),
+    photo: demoPhoto('sara'),
     legacyPhoto: legacyAvatar({ g: 'f', age: 'senior', skin: 3, hair: 'scarf', hairColor: '#7a6a5e', bg: 'sun', glasses: true }),
     description: L('Ваша соседка из квартиры 12. Вы дружите много лет.', 'Your neighbour from flat 12. You have been friends for many years.', 'Көршіңіз, 12-пәтерде тұрады. Көп жылдан бері доссыздар.'),
     important: L('У Сары есть запасной ключ от вашей квартиры.', 'Sara has a spare key to your flat.', 'Сарада пәтеріңіздің қосалқы кілті бар.'),
@@ -67,7 +67,7 @@ const PEOPLE = [
 const MEMORIES = [
   { title: L('Наша свадьба', 'Our wedding', 'Біздің үйлену тойымыз'), when: L('Лето 1978, Алматы', 'Summer 1978, Almaty', '1978 жылдың жазы, Алматы'), sort: '1978-07-01', scene: 'wedding', people: [], desc: L('Большой той в доме родителей. Играла домбра, пели всю ночь.', 'A big celebration at your parents’ house. There was dombra music and singing all night.', 'Ата-анаңыздың үйіндегі үлкен той. Домбыра ойналып, түні бойы ән айтылды.') },
   { title: L('Поездка на Иссык-Куль', 'Trip to Issyk-Kul', 'Ыстықкөлге саяхат'), when: L('Август 1995', 'August 1995', '1995 жылдың тамызы'), sort: '1995-08-10', scene: 'lake', people: ['aigul', 'erlan'], desc: L('Вся семья жила в палатках у озера. Ерлан впервые поймал рыбу.', 'The whole family camped by the lake. Erlan caught his first fish.', 'Бүкіл отбасы көл жағасында шатырда тұрды. Ерлан алғаш рет балық ұстады.') },
-  { title: L('Айгуль окончила университет', 'Aigul’s graduation', 'Айгүл университетті бітірді'), when: L('Июнь 2002', 'June 2002', '2002 жылдың маусымы'), sort: '2002-06-20', scene: 'graduation', people: ['aigul'], desc: L('Айгуль получила красный диплом педагога. Вы испекли торт «Наполеон».', 'Aigul graduated with honours as a teacher. You baked a Napoleon cake.', 'Айгүл педагог дипломын үздік бітірді. Сіз «Наполеон» торт пісірдіңіз.') },
+  { title: L('Айгуль окончила университет', 'Aigul’s graduation', 'Айгүл университетті бітірді'), when: L('Июнь 2002', 'June 2002', '2002 жылдың маусымы'), sort: '2002-06-20', scene: 'graduation', photoName: 'aigul-graduation', people: ['aigul'], desc: L('Айгуль получила красный диплом педагога. Вы испекли торт «Наполеон».', 'Aigul graduated with honours as a teacher. You baked a Napoleon cake.', 'Айгүл педагог дипломын үздік бітірді. Сіз «Наполеон» торт пісірдіңіз.') },
   { title: L('Родилась Алина', 'Alina was born', 'Алина дүниеге келді'), when: L('Весна 2005', 'Spring 2005', '2005 жылдың көктемі'), sort: '2005-04-02', scene: 'baby', people: ['alina', 'aigul'], desc: L('Первая внучка. Вы связали ей жёлтое одеяльце.', 'Your first grandchild. You knitted her a little yellow blanket.', 'Алғашқы немереңіз. Сіз оған сары көрпеше тоқыдыңыз.') },
   { title: L('Наурыз всей семьёй', 'Nauryz with the whole family', 'Бүкіл отбасымен Наурыз'), when: L('Март 2025', 'March 2025', '2025 жылдың наурызы'), sort: '2025-03-22', scene: 'dastarkhan', people: ['aigul', 'erlan', 'alina', 'timur'], desc: L('Готовили наурыз-коже по вашему рецепту. Тимур помогал накрывать дастархан.', 'You made nauryz-kozhe from your recipe. Timur helped set the dastarkhan.', 'Сіздің рецептіңізбен наурыз көже жасадық. Тимур дастархан жаюға көмектесті.') },
 ]
@@ -153,7 +153,7 @@ export function seedDemo(lang: Lang = 'ru', timezone = 'Asia/Almaty') {
     for (const m of MEMORIES)
       run(
         'INSERT INTO memories (id, person_id, title, description, date_label, date_sort, photo, participants, confirmed, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,1,?,?)',
-        id(), pid, m.title[lang], m.desc[lang], m.when[lang], m.sort, `illu:scene:${m.scene}`, JSON.stringify(m.people.map((k) => mem[k])), cid, now() - 20 * 86400e3,
+        id(), pid, m.title[lang], m.desc[lang], m.when[lang], m.sort, demoPhoto(m.photoName ?? m.scene), JSON.stringify(m.people.map((k) => mem[k])), cid, now() - 20 * 86400e3,
       )
 
     const routineIds: Record<string, string> = {}
@@ -246,7 +246,7 @@ export function seedDemo(lang: Lang = 'ru', timezone = 'Asia/Almaty') {
 }
 
 /** Replace the original demo illustrations in place, preserving any uploaded photos. */
-export function upgradeDemoPortraits() {
+export function upgradeDemoPhotos() {
   const person = one<{ id: string }>('SELECT id FROM users WHERE email = ? AND is_demo = 1', DEMO.person.email)
   if (!person) return
 
@@ -256,6 +256,14 @@ export function upgradeDemoPortraits() {
     run('UPDATE users SET photo = ? WHERE email = ? AND is_demo = 1 AND photo = ?', aigul.photo, DEMO.caregiver.email, aigul.legacyPhoto)
     for (const member of PEOPLE) {
       run('UPDATE family_members SET photo = ? WHERE person_id = ? AND photo = ?', member.photo, person.id, member.legacyPhoto)
+    }
+    for (const memory of MEMORIES) {
+      const illustration = `illu:scene:${memory.scene}`
+      const previousPhoto = memory.photoName ? demoPhoto(memory.scene) : illustration
+      run(
+        'UPDATE memories SET photo = ? WHERE person_id = ? AND photo IN (?, ?)',
+        demoPhoto(memory.photoName ?? memory.scene), person.id, illustration, previousPhoto,
+      )
     }
     run(
       `UPDATE notifications SET data = json_set(data, '$.senderPhoto', ?)

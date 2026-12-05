@@ -14,7 +14,7 @@ process.env.DEMO_ENABLED = '1'
 const { app } = await import('../server/index.ts')
 const { tick } = await import('../server/engine/reminders.ts')
 const { db } = await import('../server/db.ts')
-const { upgradeDemoPortraits } = await import('../server/seed/demo.ts')
+const { upgradeDemoPhotos } = await import('../server/seed/demo.ts')
 
 let server: Server
 let base = ''
@@ -226,15 +226,22 @@ test('demo household seeds and is clearly flagged', async () => {
     fam.json.members.map((member: { photo: string }) => member.photo),
     ['aigul', 'erlan', 'alina', 'timur', 'sara'].map((name) => `/assets/demo-family/${name}.webp`),
   )
+  const timeline = await call('/memories', { token: r.json.token })
+  assert.deepEqual(
+    timeline.json.memories.map((memory: { photo: string }) => memory.photo),
+    ['dastarkhan', 'baby', 'aigul-graduation', 'lake', 'wedding'].map((name) => `/assets/demo-family/${name}.webp`),
+  )
   const caregiver = await call('/demo/start', { body: { role: 'caregiver' } })
   assert.equal(caregiver.json.user.photo, '/assets/demo-family/aigul.webp')
 })
 
-test('demo portrait upgrade preserves existing accounts, cards and custom photos', async () => {
+test('demo photo upgrade preserves existing accounts, cards, memories and custom photos', async () => {
   const r = await call('/demo/start', { body: { role: 'person' } })
   const personId = r.json.user.id
   const fam = await call('/family', { token: r.json.token })
   const [aigul, erlan] = fam.json.members
+  const timeline = await call('/memories', { token: r.json.token })
+  const [nauryz, baby, graduation] = timeline.json.memories
   const oldBibigul = 'illu:avatar:{"g":"f","age":"senior","skin":1,"hair":"scarf","hairColor":"#8a7a6e","bg":"mint","glasses":true}'
   const oldAigul = 'illu:avatar:{"g":"f","age":"adult","skin":2,"hair":"long","hairColor":"#2b1d16","bg":"peach","earrings":true}'
   const customPhoto = 'https://example.org/portrait.jpg'
@@ -242,8 +249,12 @@ test('demo portrait upgrade preserves existing accounts, cards and custom photos
   const updateMember = db.prepare('UPDATE family_members SET photo = ? WHERE id = ?')
   updateMember.run(oldAigul, aigul.id)
   updateMember.run(customPhoto, erlan.id)
-  upgradeDemoPortraits()
-  upgradeDemoPortraits()
+  const updateMemory = db.prepare('UPDATE memories SET photo = ? WHERE id = ?')
+  updateMemory.run('illu:scene:dastarkhan', nauryz.id)
+  updateMemory.run(customPhoto, baby.id)
+  updateMemory.run('/assets/demo-family/graduation.webp', graduation.id)
+  upgradeDemoPhotos()
+  upgradeDemoPhotos()
 
   const me = await call('/auth/me', { token: r.json.token })
   assert.equal(me.json.user.id, personId)
@@ -252,4 +263,11 @@ test('demo portrait upgrade preserves existing accounts, cards and custom photos
   assert.deepEqual(upgraded.json.members.map((member: { id: string }) => member.id), fam.json.members.map((member: { id: string }) => member.id))
   assert.equal(upgraded.json.members[0].photo, '/assets/demo-family/aigul.webp')
   assert.equal(upgraded.json.members[1].photo, customPhoto)
+  const upgradedTimeline = await call('/memories', { token: r.json.token })
+  assert.deepEqual(upgradedTimeline.json.memories, [
+    { ...nauryz, photo: '/assets/demo-family/dastarkhan.webp' },
+    { ...baby, photo: customPhoto },
+    { ...graduation, photo: '/assets/demo-family/aigul-graduation.webp' },
+    ...timeline.json.memories.slice(3),
+  ])
 })

@@ -287,6 +287,9 @@ a,
 .hairline {
   border: var(--border-w) solid var(--line);
 }
+img[src='/assets/demo-family/aigul-graduation.webp'] {
+  aspect-ratio: 4 / 3;
+}
 .grain {
   background-image: radial-gradient(color-mix(in oklab, var(--ink) 4%, transparent) 1px, transparent 1px);
   background-size: 18px 18px;
