@@ -27,7 +27,7 @@ export function useGreeting(d?: Today) {
   const address = user?.profile?.preferredAddress || user?.name || ''
   const now = Date.now()
   const pod = partOfDay(now)
-  const parts = [t('home.greetLine', { greet: t(`partOfDay.${pod}`), name: address }), `${t('home.today')} ${fmtWeekday(now, lang).toLowerCase()}.`]
+  const parts = [t('home.greetLine', { greet: t(`partOfDay.${pod}`), name: address }), `${t('home.today')} ${lang === 'en' ? fmtWeekday(now, lang) : fmtWeekday(now, lang).toLowerCase()}.`]
   const visit = d?.events.find((e) => e.host && e.startsAt > now - 30 * 60000)
   const next = pickNext(d)
   if (visit?.host) parts.push(t('home.visitToday', { time: fmtTime(visit.startsAt, lang), who: whoPhrase(visit.host, t) }) + '.')

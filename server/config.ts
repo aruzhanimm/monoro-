@@ -25,6 +25,8 @@ export const config = {
   openaiKey: process.env.OPENAI_API_KEY || '',
   geminiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+  /** Stronger model for "who is this?" photo matching (one request per question). */
+  geminiFaceModel: process.env.GEMINI_FACE_MODEL || 'gemini-3.5-flash',
   geminiSttModel: process.env.GEMINI_STT_MODEL || 'gemini-3.5-transcribe',
   geminiTtsModel: process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts',
   geminiVoice: process.env.GEMINI_VOICE || 'Sulafat',

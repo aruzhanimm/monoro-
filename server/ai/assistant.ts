@@ -7,6 +7,7 @@ import { geminiChat } from './gemini.ts'
 import { TOOL_DEFS, runTool, type ToolCtx } from './tools.ts'
 import { classifyRisk, SAFE, enforceSafety, type RiskKind } from './safety.ts'
 import { basicAnswer } from './fallback.ts'
+import { WHO_QUESTION, whoIsThis } from './faces.ts'
 
 export function assistantProvider() {
   if (config.geminiKey) return 'gemini'
@@ -127,8 +128,17 @@ export async function ask(input: { personId: string; text: string; image?: strin
   } else if (provider === 'basic') {
     reply = await fallback()
   } else {
-    try {
-      const history = all<any>('SELECT role, content FROM assistant_messages WHERE session_id = ? ORDER BY created_at DESC LIMIT 8', sid).reverse()
+    // "Who is this?" with a photo: compare only with the family's own saved cards.
+    if (input.image && (WHO_QUESTION.test(input.text) || !input.text.trim())) {
+      try {
+        const who = await whoIsThis(input.image, lang, ctx)
+        if (who) reply = who
+      } catch (e: any) {
+        console.warn('[assistant] who-is-this failed:', e?.status || e?.name)
+      }
+    }
+    if (!reply) try {
+      const history =all<any>('SELECT role, content FROM assistant_messages WHERE session_id = ? ORDER BY created_at DESC LIMIT 8', sid).reverse()
       const userContent: any = input.image
         ? [
             { type: 'text', text: input.text || (lang === 'en' ? 'What is in this photo?' : lang === 'kk' ? 'Суретте не бар?' : 'Что на этой фотографии?') },

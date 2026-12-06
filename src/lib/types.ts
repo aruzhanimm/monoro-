@@ -131,4 +131,4 @@ export type Today = {
   upcoming: Ev[]
   counts: { total: number; done: number; open: number; attention: number }
 }
-export type Routine = { id: string; title: string; icon: string; steps: { id: string; idx: number; text: string }[] }
+export type Routine = { id: string; title: string; icon: string; steps: { id: string; idx: number; text: string; photo?: string | null }[] }

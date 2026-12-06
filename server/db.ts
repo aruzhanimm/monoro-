@@ -312,6 +312,12 @@ CREATE TABLE IF NOT EXISTS suggestions (
   decided_at INTEGER
 );
 `)
+// Migrations for databases created before a column existed.
+for (const sql of ['ALTER TABLE routine_steps ADD COLUMN photo TEXT']) {
+  try {
+    db.exec(sql)
+  } catch {}
+}
 
 // ---------- tiny helpers ----------
 type Row = Record<string, any>

@@ -7,6 +7,7 @@ import { useT } from '../../i18n'
 import { useAuth } from '../../lib/auth'
 import { api } from '../../lib/api'
 import { Helper, Skeleton, Button, Sheet } from '../../components/ui'
+import { Photo } from '../../components/People'
 import { useSpeaker } from './parts'
 import { signal } from '../../lib/hooks'
 import type { Routine } from '../../lib/types'
@@ -48,12 +49,13 @@ export function RoutinePage() {
         )}
         {q.isLoading && <Skeleton className="h-80 mt-6" />}
         <div className="flex-1 flex flex-col items-center justify-center text-center gap-4 py-6">
-          <Helper prefs={user?.prefs} size={200} state={finished ? 'celebrating' : speaking ? 'speaking' : 'idle'} />
+          <Helper prefs={user?.prefs} size={r && !finished && r.steps[i]?.photo ? 120 : 200} state={finished ? 'celebrating' : speaking ? 'speaking' : 'idle'} />
           <AnimatePresence mode="wait">
             {r && !finished && (
               <motion.div key={i} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} className="w-full">
                 <div className="text-muted font-extrabold">{t('routine.stepOf', { n: i + 1, total: r.steps.length })}</div>
                 <div className="font-display text-[2rem] leading-tight font-semibold mt-2">{r.steps[i].text}</div>
+                {r.steps[i].photo && <Photo src={r.steps[i].photo} alt={r.steps[i].text} className="mt-4 aspect-[3/2] w-full rounded-3xl shadow-soft" />}
               </motion.div>
             )}
             {finished && (

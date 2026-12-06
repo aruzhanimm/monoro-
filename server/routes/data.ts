@@ -580,7 +580,7 @@ dataRouter.delete('/memories/:id', (req, res) => {
 
 // ---------------- guided routines ----------------
 function routineOut(r: any) {
-  return { id: r.id, title: r.title, icon: r.icon, steps: all<any>('SELECT id, idx, text, icon FROM routine_steps WHERE routine_id = ? ORDER BY idx', r.id) }
+  return { id: r.id, title: r.title, icon: r.icon, steps: all<any>('SELECT id, idx, text, icon, photo FROM routine_steps WHERE routine_id = ? ORDER BY idx', r.id).map((s) => ({ ...s, photo: signedFileUrl(s.photo) })) }
 }
 dataRouter.get('/routines', (req, res) => {
   const personId = resolvePerson(req)

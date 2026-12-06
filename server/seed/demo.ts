@@ -111,6 +111,7 @@ const ROUTINES = [
   {
     key: 'walk', icon: 'footprints', title: L('Собираемся на прогулку', 'Getting ready for a walk', 'Серуенге дайындаламыз'),
     steps: [L('Наденьте удобную обувь', 'Put on comfortable shoes', 'Ыңғайлы аяқ киім киіңіз'), L('Возьмите куртку с вешалки', 'Take your jacket from the hanger', 'Ілгіштен күртеңізді алыңыз'), L('Возьмите ключи — они на крючке у двери', 'Take your keys — they hang by the door', 'Кілтті алыңыз — есік жанындағы ілгіште'), L('Возьмите телефон', 'Take your phone', 'Телефоныңызды алыңыз'), L('Закройте дверь на ключ', 'Lock the door', 'Есікті кілтпен жабыңыз')],
+    photos: { 2: '/assets/demo-family/keys-door.webp' } as Record<number, string>,
   },
   {
     key: 'morning', icon: 'sun', title: L('Утренний распорядок', 'Morning routine', 'Таңғы тәртіп'),
@@ -209,7 +210,7 @@ export function seedDemo(lang: Lang = 'ru', timezone = 'Asia/Almaty') {
       const rid = id()
       routineIds[r.key] = rid
       run('INSERT INTO guided_routines (id, person_id, title, icon, created_by, created_at) VALUES (?,?,?,?,?,?)', rid, pid, r.title[lang], r.icon, cid, now())
-      r.steps.forEach((s, i) => run('INSERT INTO routine_steps (id, routine_id, idx, text) VALUES (?,?,?,?)', id(), rid, i, s[lang]))
+      r.steps.forEach((s, i) => run('INSERT INTO routine_steps (id, routine_id, idx, text, photo) VALUES (?,?,?,?,?)', id(), rid, i, s[lang], ('photos' in r ? r.photos?.[i] : null) ?? null))
     }
 
     // Tasks start 7 days ago so the history charts have data.

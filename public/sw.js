@@ -1,5 +1,5 @@
 /* Memoro service worker: app-shell caching, Web Push, notification actions & deep links. */
-const VERSION = 'esim-v1'
+const VERSION = 'memoro-v2'
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge.png', '/icons/icon.svg']
 
 self.addEventListener('install', (e) => {
@@ -33,14 +33,19 @@ self.addEventListener('fetch', (e) => {
     )
     return
   }
+  // Photos/audio go straight to the network (browser HTTP cache handles them); only cache the app shell files.
+  if (req.destination === 'image' && !url.pathname.startsWith('/icons/')) return
+  if (req.destination === 'audio' || req.destination === 'video') return
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/sounds/')) {
     e.respondWith(
       caches.match(req).then(
         (hit) =>
           hit ||
           fetch(req).then((r) => {
-            const copy = r.clone()
-            caches.open(VERSION).then((c) => c.put(req, copy))
+            if (r.ok) {
+              const copy = r.clone()
+              caches.open(VERSION).then((c) => c.put(req, copy))
+            }
             return r
           }),
       ),

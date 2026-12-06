@@ -7,11 +7,12 @@ export async function geminiChat({ max_tokens = 600, ...body }: ChatRequest): Pr
     headers: { Authorization: `Bearer ${config.geminiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify({
       ...body,
-      model: config.geminiModel,
+      // Callers may ask for a specific Gemini model (e.g. Flash for face comparison); otherwise the default chat model.
+      model: body.model?.startsWith('gemini') ? body.model : config.geminiModel,
       max_completion_tokens: max_tokens,
       reasoning_effort: 'low',
     }),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(body.model?.startsWith('gemini') ? 50_000 : 25_000),
   })
   if (!response.ok) throw new AIError(response.status, `Gemini HTTP ${response.status}`)
   const data = (await response.json()) as { choices?: { message?: ChatReply }[] }
